@@ -67,7 +67,8 @@ def rebuild(con, margin, names):
             vehicle, plate, by_id[vid]["path"] if vid else "")).casefold()
         rows.append((f"e{e['id']}", e["start"], day(e["start"]), e["camera"], name, e["category"],
                      int(e["real"] == 0 and not e["failed"]), e["failed"], e["confidence"],
-                     e["title"], e["description"], e["id"], vid, search))
+                     e["title"], e["description"], e["id"], vid, search,
+                     ", ".join(_words(animal.get("species")))))
     used = set(links.values())
     for v in videos:
         if v["id"] in used:
@@ -75,7 +76,7 @@ def rebuild(con, margin, names):
         name = names.get(v["camera"]) or v["camera"] or "Okänd kamera"
         rows.append((f"v{v['id']}", v["start"], day(v["start"]), v["camera"] or "", name, v["type"],
                      0, 0, None, "", "", None, v["id"],
-                     f"{name} {v['type']} {v['path']}".casefold()))
+                     f"{name} {v['type']} {v['path']}".casefold(), ""))
     with con:
         con.execute("DELETE FROM items")
-        con.executemany("INSERT INTO items VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+        con.executemany("INSERT INTO items VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)

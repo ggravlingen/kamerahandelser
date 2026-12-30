@@ -14,8 +14,18 @@
     <div class="row">
       <select id="camera" aria-label="Kamera"><option value="">Alla kameror</option></select>
       <select id="category" aria-label="Typ"><option value="">Alla typer</option></select>
-      <label class="date">Från <input type="date" id="date_from"></label>
-      <label class="date">Till <input type="date" id="date_to"></label>
+      <div class="date"><label for="date_from_text">Från</label>
+        <span class="datebox">
+          <input type="text" id="date_from_text" inputmode="numeric" placeholder="åååå-mm-dd" maxlength="10" autocomplete="off">
+          <span class="cal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>
+            <input type="date" id="date_from" aria-label="Från: välj i kalender"></span>
+        </span></div>
+      <div class="date"><label for="date_to_text">Till</label>
+        <span class="datebox">
+          <input type="text" id="date_to_text" inputmode="numeric" placeholder="åååå-mm-dd" maxlength="10" autocomplete="off">
+          <span class="cal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>
+            <input type="date" id="date_to" aria-label="Till: välj i kalender"></span>
+        </span></div>
       <label class="check"><input type="checkbox" id="show_false"> Visa falsklarm</label>
       <button type="button" id="clear" hidden>Rensa</button>
       <button type="button" id="status-btn">Status</button>

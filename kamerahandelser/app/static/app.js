@@ -34,7 +34,8 @@ function dayName(day) {
   return diff === 0 ? `I dag, ${date}` : diff === 1 ? `I går, ${date}` : date;
 }
 
-const kind = i => cap(i.category) + (i.event_id && !i.failed ? ` (${i.confidence}%)` : "");
+// Djur visas med art när AI:n har angett en: "🐾 Rådjur (85%)"
+const kind = i => (i.species ? `🐾 ${cap(i.species)}` : cap(i.category)) + (i.event_id && !i.failed ? ` (${i.confidence}%)` : "");
 
 function notes(i) {
   return [i.failed && "AI-analys misslyckades", i.is_false && "Falsklarm",
@@ -206,11 +207,36 @@ async function showStatus() {
   } catch { box.replaceChildren(el("p", {className: "text"}, "Kunde inte hämta status.")); }
 }
 
+// Datumfälten: texten är åååå-mm-dd, värdet som filtrerar ligger i det inbyggda fältet.
+for (const id of ["date_from", "date_to"]) {
+  const text = $(id + "_text"), native = $(id);
+  const format = s => {
+    const d = s.replace(/\D/g, "").slice(0, 8);
+    return [d.slice(0, 4), d.slice(4, 6), d.slice(6)].filter(Boolean).join("-");
+  };
+  const apply = done => {
+    const before = native.value;
+    native.value = text.value.length === 10 ? text.value : "";
+    text.setAttribute("aria-invalid", Boolean(text.value && !native.value && (done || text.value.length === 10)));
+    if (native.value !== before) changed();
+  };
+  text.oninput = () => {
+    if (text.selectionStart === text.value.length) text.value = format(text.value);
+    apply(false);
+  };
+  text.onchange = () => { text.value = format(text.value); apply(true); };
+  native.onclick = () => { try { native.showPicker(); } catch { /* öppnas av webbläsaren själv */ } };
+  native.onchange = () => { text.value = native.value; text.setAttribute("aria-invalid", "false"); changed(); };
+}
+
 let timer;
 $("q").oninput = () => { clearTimeout(timer); timer = setTimeout(changed, 250); };
-for (const f of [...FIELDS.slice(1), "show_false"]) $(f).onchange = changed;
+for (const f of ["camera", "category", "show_false"]) $(f).onchange = changed;
 $("filters").onsubmit = e => { e.preventDefault(); $("q").blur(); };
-$("clear").onclick = () => { $("filters").reset(); changed(); };
+$("clear").onclick = () => { $("filters").reset();
+  for (const id of ["date_from_text", "date_to_text"]) $(id).setAttribute("aria-invalid", "false");
+  changed();
+ };
 $("prev").onclick = () => step(-1);
 $("next").onclick = () => step(1);
 $("close").onclick = () => $("clip").close();

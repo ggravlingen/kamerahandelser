@@ -14,9 +14,10 @@ CREATE TABLE IF NOT EXISTS logs(
 CREATE TABLE IF NOT EXISTS items(
   id TEXT PRIMARY KEY, ts REAL, day TEXT, camera TEXT, camera_name TEXT, category TEXT,
   is_false INT, failed INT, confidence INT, title TEXT, description TEXT,
-  event_id INT, video_id INT, search TEXT);
+  event_id INT, video_id INT, search TEXT, species TEXT);
 CREATE INDEX IF NOT EXISTS items_ts ON items(ts DESC, id DESC);
 """
+ITEMS_VERSION = 2  # höj när tabellen items ändras; den byggs om vid start
 
 
 def connect(path) -> sqlite3.Connection:
@@ -29,6 +30,9 @@ def connect(path) -> sqlite3.Connection:
 
 def init(path):
     con = connect(path)
+    if con.execute("PRAGMA user_version").fetchone()[0] != ITEMS_VERSION:
+        con.execute("DROP TABLE IF EXISTS items")
+        con.execute(f"PRAGMA user_version={ITEMS_VERSION}")
     con.executescript(SCHEMA)
     con.commit()
     return con

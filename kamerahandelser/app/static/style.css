@@ -1,11 +1,13 @@
 :root {
   --bg: #f3f4f2; --card: #fff; --text: #1d211e; --dim: #5d655f; --line: #d9ddd8;
   --accent: #1f6b4a; --warn: #8f4a00; --warn-bg: #fbead3;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%235d655f' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #111412; --card: #1b1f1c; --text: #e8ebe8; --dim: #a0a8a2; --line: #323833;
     --accent: #7ccba4; --warn: #f3bd7c; --warn-bg: #3b2a14;
+    --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23a0a8a2' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
   }
 }
 * { box-sizing: border-box; }
@@ -19,7 +21,18 @@ button:disabled { opacity: .4; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #q { width: 100%; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
-.row label { color: var(--dim); font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.row label, .date { color: var(--dim); font-size: 14px; display: flex; align-items: center; gap: 6px; }
+select { appearance: none; -webkit-appearance: none; padding-right: 32px; background: var(--card) var(--arrow) no-repeat right 10px center / 12px; }
+/* Texten är alltid åååå-mm-dd. Webbläsarens eget datumfält ligger osynligt över
+   kalenderikonen, eftersom dess format styrs av datorns språk. */
+.datebox { position: relative; display: block; }
+.datebox > input { font-size: 16px; color: var(--text); width: 170px; padding-right: 40px; }
+.datebox > input[aria-invalid=true] { border-color: var(--warn); }
+.cal { position: absolute; inset: 1px 1px 1px auto; width: 38px; border-radius: 7px; overflow: hidden; }
+.cal svg { position: absolute; inset: 0; margin: auto; width: 20px; fill: none; stroke: var(--dim); stroke-width: 1.8; pointer-events: none; }
+.cal input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
+.cal input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.cal:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
 .check { min-height: 42px; }
 .check input { min-height: 0; width: 18px; height: 18px; accent-color: var(--accent); }
 #status-btn { margin-left: auto; }
@@ -59,7 +72,9 @@ code { font-size: 13px; overflow-wrap: anywhere; }
   main { padding: 0 12px 40px; }
   .row { display: grid; grid-template-columns: 1fr 1fr; }
   .row > * { min-width: 0; }
-  .date input { flex: 1; min-width: 0; width: 100%; padding: 8px 6px; }
+  .row .date { display: block; }
+  .datebox > input { width: 100%; padding: 8px 34px 8px 8px; }
+  .cal { width: 34px; }
   #status-btn { margin: 0; }
   .grid { grid-template-columns: 1fr; gap: 10px; }
   .card { flex-direction: row; }
