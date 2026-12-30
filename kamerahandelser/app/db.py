@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS events(
   category TEXT, title TEXT, description TEXT, animal TEXT, vehicle TEXT, snapshot TEXT);
 CREATE TABLE IF NOT EXISTS logs(
   path TEXT PRIMARY KEY, inode INT, offset INT, head BLOB, bad INT DEFAULT 0);
+CREATE TABLE IF NOT EXISTS notices(
+  key TEXT PRIMARY KEY, grp TEXT, at REAL, pending TEXT);
 CREATE TABLE IF NOT EXISTS items(
   id TEXT PRIMARY KEY, ts REAL, day TEXT, camera TEXT, camera_name TEXT, category TEXT,
   is_false INT, failed INT, confidence INT, title TEXT, description TEXT,

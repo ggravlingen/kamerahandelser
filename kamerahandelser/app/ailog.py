@@ -80,6 +80,18 @@ def to_event(o: dict):
             json.dumps(_dict(o.get("vehicle_details")), ensure_ascii=False), snap)
 
 
+def signature(pattern: str):
+    """Ändras när någon loggfil har ändrats."""
+    out = []
+    for path in sorted(glob.glob(pattern)):
+        try:
+            st = os.stat(path)
+            out.append((path, st.st_ino, st.st_size, st.st_mtime_ns))
+        except OSError:
+            pass
+    return out
+
+
 def read(con, pattern: str) -> bool:
     changed = False
     for path in sorted(glob.glob(pattern)):

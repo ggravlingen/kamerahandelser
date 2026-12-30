@@ -25,6 +25,7 @@ class Settings:
     recordings_days: int = 0
     video_regex: str = ""
     cameras: list = field(default_factory=list)
+    notify: list = field(default_factory=list)
 
 
 def ha_path(path: str) -> str:
@@ -37,6 +38,18 @@ def shown(path) -> str:
     """Sökvägen så som den skrivs i inställningarna."""
     root = os.environ.get("HA_CONFIG_DIR", "/homeassistant")
     return re.sub("^" + re.escape(root) + "(?=/|$)", "/config", str(path))
+
+
+def notify_targets(values) -> list:
+    """Namnen utan "notify.", utan dubbletter."""
+    out = []
+    for value in values or []:
+        name = str(value).strip().removeprefix("notify.")
+        if not re.fullmatch(r"[a-z0-9_]+", name):
+            print(f"Ogiltig mottagare för notiser ignoreras: {value}", flush=True)
+        elif name not in out:
+            out.append(name)
+    return out
 
 
 def load(options_file="/data/options.json", data="/data") -> Settings:
@@ -64,4 +77,5 @@ def load(options_file="/data/options.json", data="/data") -> Settings:
         recordings_days=int(o.get("recordings_days") or 0),
         video_regex=regex,
         cameras=cameras,
+        notify=notify_targets(o.get("notify")),
     )
