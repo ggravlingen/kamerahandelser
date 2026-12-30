@@ -62,13 +62,13 @@ jobs:
           for _ in range(180):
               try:
                   s = json.loads(get("/api/status"))
-                  if s["videos"] == 6 and not s["unprobed"]:
+                  if s["videos"] == 7 and not s["unprobed"]:
                       break
               except OSError:
                   pass
               time.sleep(1)
           print(s)
-          assert (s["videos"], s["events"], s["linked"]) == (6, 5, 5)
+          assert (s["videos"], s["events"], s["linked"]) == (7, 5, 5)
           assert b"app.js" in get("/")
           for i in json.loads(get("/api/items?show_false=true"))["items"]:
               assert get("/api/thumb/" + i["id"])[:2] == b"\xff\xd8"

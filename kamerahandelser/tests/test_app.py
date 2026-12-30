@@ -236,10 +236,28 @@ def test_thumb_works_for_still_images(demo, tmp_path):
     assert out and out.stat().st_size > 1000
 
 
+def test_two_qualities_are_one_clip(demo):
+    cards = get(demo, q="rådjur")
+    assert len(cards) == 1
+    d = demo.get(f"/api/items/{cards[0]['id']}").json()
+    assert [v["quality"] for v in d["qualities"]] == ["lag", "hog"]
+    assert d["video"]["quality"] == "lag" and all(v["size"] and v["offset"] == 3.0 for v in d["qualities"])
+    single = demo.get(f"/api/items/{get(demo, q='abc123')[0]['id']}").json()
+    assert single["qualities"] == [] and single["video"]["quality"] is None
+
+
+def test_primary_quality():
+    def names(*paths):
+        return sorted(v["path"] for v in videos.primary([{"path": p} for p in paths]))
+    assert names("a/x_hog.mp4", "a/x_lag.mp4", "b/x_hog.mp4") == ["a/x_lag.mp4", "b/x_hog.mp4"]
+    assert names("a/x_lag.mp4", "a/x_hog.mp4") == ["a/x_lag.mp4"]
+    assert len(names("a/1_front_door_hog_klarhet.mp4", "a/1_front_door_lag_klarhet.mp4")) == 2
+
+
 def test_status(demo):
     s = demo.get("/api/status").json()
     assert s["ai_log"]["path"] == "/config/llm_debug.jsonl"
-    assert (s["videos"], s["events"], s["linked"], s["ai_log"]["bad"]) == (6, 5, 5, 1)
+    assert (s["videos"], s["events"], s["linked"], s["ai_log"]["bad"]) == (7, 5, 5, 1)
 
 
 def test_no_other_files_leak(demo):

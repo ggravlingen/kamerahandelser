@@ -114,15 +114,57 @@ function stopVideo() {
   if (v) { v.onerror = null; v.pause(); v.removeAttribute("src"); v.load(); }
 }
 
-function player(v, poster) {
-  const video = el("video", {controls: true, playsInline: true, preload: "metadata", poster});
+const LABEL = {lag: "Låg", hog: "Hög"};
+const CODEC = {h264: "H.264", hevc: "H.265"};
+const saved = {
+  get: () => { try { return localStorage.getItem("quality"); } catch { return null; } },
+  set: q => { try { localStorage.setItem("quality", q); } catch { /* privat läge */ } },
+};
+
+/** Spelare med kvalitetsval när klippet finns både låg- och högupplöst. */
+function player(d, download) {
+  const all = d.qualities.length ? d.qualities : [d.video];
+  const video = el("video", {controls: true, preload: "metadata", poster: `api/thumb/${d.id}`});
   video.setAttribute("playsinline", "");
-  video.onloadedmetadata = () => { if (v.offset > 5) video.currentTime = v.offset - 3; };
   const stage = el("div", {className: "stage"}, video);
-  video.onerror = () => stage.after(el("p", {className: "text"},
-    `Videon går inte att spela här${v.codec ? ` (format: ${v.codec})` : ""}. Ladda ner den i stället.`));
-  video.src = `api/video/${v.id}`;
-  return stage;
+  const info = el("span", {className: "meta"});
+  const error = el("p", {className: "error", hidden: true});
+  const buttons = all.length > 1 ? all.map(v => {
+    const b = el("button", {type: "button"}, LABEL[v.quality]);
+    b.onclick = () => { saved.set(v.quality); show(v, video.currentTime, !video.paused); };
+    return b;
+  }) : [];
+  let now;
+  const describe = () => {
+    const mb = now.size / 1e6, number = x => x.toLocaleString("sv-SE", {maximumFractionDigits: 1});
+    info.textContent = [
+      video.videoWidth && `${video.videoWidth}×${video.videoHeight}`, CODEC[now.codec] || now.codec,
+      `${number(mb)} MB`, now.duration && `${number(mb * 8 / now.duration)} Mbit/s`].filter(Boolean).join(" · ");
+  };
+  function show(v, at, play) {
+    now = v;
+    error.hidden = true;
+    buttons.forEach((b, n) => b.setAttribute("aria-pressed", all[n] === v));
+    download.href = `api/video/${v.id}?download=1`;
+    video.onloadedmetadata = () => {
+      describe();
+      const start = at ?? (v.offset > 5 ? v.offset - 3 : 0);
+      if (start) video.currentTime = start;
+      if (play) video.play().catch(() => {});
+    };
+    video.onerror = () => {
+      const other = all.find(x => x !== v);
+      error.textContent = `Videon går inte att spela här${v.codec ? ` (format: ${CODEC[v.codec] || v.codec})` : ""}. ` +
+        (other ? `Välj ${LABEL[other.quality].toLowerCase()} kvalitet eller ladda ner den.` : "Ladda ner den i stället.");
+      error.hidden = false;
+    };
+    video.src = `api/video/${v.id}`;
+    describe();
+  }
+  show(all.find(v => v.quality === saved.get()) || all[0]);
+  const bar = el("div", {className: "quality"},
+    buttons.length ? el("span", {className: "choice", role: "group", ariaLabel: "Kvalitet"}, ...buttons) : "", info);
+  return [stage, bar, error];
 }
 
 function facts(d) {
@@ -152,8 +194,9 @@ async function open(index) {
   if (mine !== opening || !$("clip").open) return;
   stopVideo();
   const snap = n => `api/snap/${d.event_id}/${n}`;
-  const stage = d.video ? player(d.video, `api/thumb/${d.id}`)
-    : el("div", {className: "stage"}, d.snaps.length ? el("img", {src: snap(d.snaps[0]), alt: "Stillbild 1"}) : "");
+  const download = el("a", {className: "btn", download: ""}, "Ladda ner video");
+  const [stage, ...under] = d.video ? player(d, download)
+    : [el("div", {className: "stage"}, d.snaps.length ? el("img", {src: snap(d.snaps[0]), alt: "Stillbild 1"}) : "")];
   const strip = el("div", {className: "snaps"}, ...d.snaps.map(n => {
     const b = el("button", {type: "button"}, el("img", {src: snap(n), alt: `Visa stillbild ${n}`}));
     b.onclick = () => {
@@ -173,13 +216,13 @@ async function open(index) {
     stage.querySelector("video").hidden = false;
     back.hidden = true;
   };
-  $("clip-body").replaceChildren(stage, strip, el("div", {className: "text"},
+  $("clip-body").replaceChildren(stage, ...under, strip, el("div", {className: "text"},
     el("h3", {id: "clip-title"}, d.title || kind(d)),
     el("span", {className: "meta"}, `${dayName(d.day)} kl. ${d.time} · ${d.camera_name} · ${kind(d)}`),
     d.description && el("p", {}, d.description),
     notes(d) && el("span", {className: "note"}, notes(d)),
     facts(d), el("div", {className: "row"}, back,
-      d.video && el("a", {className: "btn", href: `api/video/${d.video.id}?download=1`, download: ""}, "Ladda ner video"))));
+      d.video && download)));
   $("clip").scrollTop = 0;
 }
 

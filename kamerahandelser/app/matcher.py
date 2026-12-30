@@ -4,6 +4,8 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from datetime import datetime
 
+from .videos import primary
+
 UNPROBED = 60     # antagen längd tills ffprobe har körts
 MAX_LEN = 3600    # längre videor än så söks inte bakåt
 
@@ -49,7 +51,7 @@ def _words(*values):
 
 def rebuild(con, margin, names):
     events = con.execute("SELECT * FROM events").fetchall()
-    videos = con.execute("SELECT * FROM videos").fetchall()
+    videos = primary(con.execute("SELECT * FROM videos").fetchall())
     links = match(events, videos, margin)
     by_id = {v["id"]: v for v in videos}
 

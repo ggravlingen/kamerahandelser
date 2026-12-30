@@ -58,8 +58,12 @@ def build(root: Path):
         for n in range(1, 5):
             image(cfg / f"www/kamera/{stem}_{n}.jpg")
         v = t - timedelta(seconds=3)
-        clip(rec / f"{v:%Y-%m-%d}" / folder[kw.get("cat", "djur")] /
-             f"{e['camera_base']}_{v:%Y%m%d_%H%M%S}.mp4")
+        name = rec / f"{v:%Y-%m-%d}" / folder[kw.get("cat", "djur")] / f"{e['camera_base']}_{v:%Y%m%d_%H%M%S}"
+        if t == base:  # finns i två kvaliteter
+            clip(name.with_name(name.name + "_lag.mp4"))
+            clip(name.with_name(name.name + "_hog.mp4"), color="purple")
+        else:
+            clip(name.with_name(name.name + ".mp4"))
     v = base - timedelta(hours=8)
     clip(rec / f"{v:%Y-%m-%d}/Motion/front_door_{v:%Y%m%d_%H%M%S}.mp4", color="navy")
     (cfg / "llm_debug.jsonl").write_text("\n".join(lines) + "\n{trasig rad\n", encoding="utf-8")

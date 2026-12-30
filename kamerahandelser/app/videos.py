@@ -32,6 +32,26 @@ def squash(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", plain(s))
 
 
+QUALITY = re.compile(r"_(lag|hog)$")
+
+
+def split_quality(path: str):
+    """('mapp/namn.mp4', 'lag'|'hog'|None). Samma händelse kan finnas i två kvaliteter."""
+    p = Path(path)
+    m = QUALITY.search(p.stem)
+    return (p.with_name(p.stem[:m.start()] + p.suffix).as_posix(), m[1]) if m else (path, None)
+
+
+def primary(videos):
+    """En video per inspelning. Lågupplöst går först, eftersom den spelas överallt."""
+    best = {}
+    for v in videos:
+        group, quality = split_quality(v["path"])
+        if group not in best or quality == "lag":
+            best[group] = v
+    return list(best.values())
+
+
 def _stamp(parts):
     try:
         return datetime(*(int(p) for p in parts)).timestamp()
