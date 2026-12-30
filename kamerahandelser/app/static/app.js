@@ -122,7 +122,7 @@ const saved = {
 };
 
 /** Spelare med kvalitetsval när klippet finns både låg- och högupplöst. */
-function player(d, download) {
+function player(d, download, reveal) {
   const all = d.qualities.length ? d.qualities : [d.video];
   const video = el("video", {controls: true, preload: "metadata", poster: `api/thumb/${d.id}`});
   video.setAttribute("playsinline", "");
@@ -131,7 +131,7 @@ function player(d, download) {
   const error = el("p", {className: "error", hidden: true});
   const buttons = all.length > 1 ? all.map(v => {
     const b = el("button", {type: "button"}, LABEL[v.quality]);
-    b.onclick = () => { saved.set(v.quality); show(v, video.currentTime, !video.paused); };
+    b.onclick = () => { reveal(); saved.set(v.quality); show(v, video.currentTime, !video.paused); };
     return b;
   }) : [];
   let now;
@@ -195,33 +195,41 @@ async function open(index) {
   stopVideo();
   const snap = n => `api/snap/${d.event_id}/${n}`;
   const download = el("a", {className: "btn", download: ""}, "Ladda ner video");
-  const [stage, ...under] = d.video ? player(d, download)
-    : [el("div", {className: "stage"}, d.snaps.length ? el("img", {src: snap(d.snaps[0]), alt: "Stillbild 1"}) : "")];
-  const strip = el("div", {className: "snaps"}, ...d.snaps.map(n => {
-    const b = el("button", {type: "button"}, el("img", {src: snap(n), alt: `Visa stillbild ${n}`}));
-    b.onclick = () => {
-      const video = stage.querySelector("video");
-      if (video) { video.pause(); video.hidden = true; }
-      let img = stage.querySelector("img");
-      if (!img) stage.append(img = el("img"));
-      img.src = snap(n);
-      img.alt = `Stillbild ${n}`;
-      back.hidden = !video;
-    };
+  const [stage, ...under] = d.video ? player(d, download, () => select(0))
+    : [el("div", {className: "stage"})];
+  const video = stage.querySelector("video");
+  const still = el("img", {hidden: true});
+  stage.append(still);
+
+  // Raden under spelaren: videon först (nummer 0), sedan stillbilderna.
+  const tile = (n, src, label) => {
+    const img = el("img", {src, alt: ""});
+    img.onerror = () => { img.style.visibility = "hidden"; };
+    const b = el("button", {type: "button", ariaLabel: label, title: label}, img,
+      n === 0 ? el("span", {className: "play"}) : "");
+    b.dataset.n = n;
+    b.onclick = () => select(n);
     return b;
-  }));
-  const back = el("button", {type: "button", hidden: true}, "Visa videon");
-  back.onclick = () => {
-    stage.querySelector("img").remove();
-    stage.querySelector("video").hidden = false;
-    back.hidden = true;
   };
+  const tiles = [
+    ...(video ? [tile(0, `api/poster/${d.video.id}`, "Visa videon")] : []),
+    ...d.snaps.map(n => tile(n, snap(n), `Visa stillbild ${n}`))];
+  const strip = el("div", {className: "snaps"}, ...(tiles.length > 1 ? tiles : []));
+  strip.style.setProperty("--tiles", tiles.length);
+  function select(n) {
+    for (const t of tiles) t.setAttribute("aria-pressed", Number(t.dataset.n) === n);
+    if (n && video) video.pause();
+    if (video) video.hidden = n > 0;
+    still.hidden = n === 0;
+    if (n) { still.src = snap(n); still.alt = `Stillbild ${n}`; }
+  }
+  select(video ? 0 : d.snaps[0] ?? 0);
   $("clip-body").replaceChildren(stage, ...under, strip, el("div", {className: "text"},
     el("h3", {id: "clip-title"}, d.title || kind(d)),
     el("span", {className: "meta"}, `${dayName(d.day)} kl. ${d.time} · ${d.camera_name} · ${kind(d)}`),
     d.description && el("p", {}, d.description),
     notes(d) && el("span", {className: "note"}, notes(d)),
-    facts(d), el("div", {className: "row"}, back,
+    facts(d), el("div", {className: "row"},
       d.video && download)));
   $("clip").scrollTop = 0;
 }

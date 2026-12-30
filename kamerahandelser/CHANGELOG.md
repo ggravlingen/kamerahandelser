@@ -1,3 +1,6 @@
+## 1.3.1
+- Videon ligger som första ruta bredvid stillbilderna, och vald ruta är markerad.
+
 ## 1.3.0
 - Klipp som finns både låg- och högupplösta visas som en händelse, med val av kvalitet i spelaren.
 - Klippvyn visar upplösning, format, storlek och datatakt.
