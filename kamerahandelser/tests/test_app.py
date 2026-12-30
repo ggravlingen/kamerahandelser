@@ -1,5 +1,7 @@
 import json
 import os
+import re
+import shutil
 import time
 from datetime import datetime
 from pathlib import Path
@@ -7,7 +9,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app import ailog, db, matcher, media, videos
+from app import ailog, db, main, matcher, media, videos
 from app.main import create_app
 from app.settings import load
 from tests.make_demo import build, entry
@@ -255,6 +257,22 @@ def test_no_other_files_leak(demo):
         con.execute("DELETE FROM events WHERE id=999")
         con.commit()
         con.close()
+
+
+def test_assets_change_address_with_content(demo, tmp_path, monkeypatch):
+    """En ny sida får aldrig använda en gammal cachad CSS- eller JS-fil."""
+    r = demo.get("/")
+    assert r.headers["cache-control"] == "no-store"
+    links = re.findall(r'(?:href|src)="((?:style\.css|app\.js)\?v=[0-9a-f]{12})"', r.text)
+    assert len(links) == 2
+    for link in links:
+        assert demo.get("/" + link).status_code == 200
+    shutil.copytree(main.STATIC, tmp_path / "static")
+    monkeypatch.setattr(main, "STATIC", tmp_path / "static")
+    assert main.index_html() == r.text
+    with (tmp_path / "static/style.css").open("a") as f:
+        f.write("/* ny */")
+    assert links[0] not in main.index_html() and links[1] in main.index_html()
 
 
 def test_only_ingress(demo, tmp_path):
