@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: kamerahandelser
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: kamerahandelser/requirements*.txt
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -v
+
+  container:
+    name: container (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: aarch64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bygg
+        run: docker build --build-arg BUILD_VERSION=ci --build-arg BUILD_ARCH=${{ matrix.arch }} -t app .
+      - name: Starta och kontrollera att appen svarar
+        run: |
+          # Exempeldata skapas med avbildningens egen ffmpeg
+          mkdir demo
+          docker run --rm -v "$PWD/tests:/srv/tests:ro" -v "$PWD/demo:/demo" app python -m tests.make_demo /demo
+          docker run -d --init --name app -v "$PWD/demo/data:/data" \
+            -v "$PWD/demo/media:/demo/media:ro" -v "$PWD/demo/config:/homeassistant:ro" app
+          cat > check.py <<'PY'
+          import json, time, urllib.request
+          def get(path):
+              return urllib.request.urlopen("http://127.0.0.1:8099" + path, timeout=30).read()
+          for _ in range(30):
+              try:
+                  s = json.loads(get("/api/status"))
+                  if s["videos"] == 6 and not s["unprobed"]:
+                      break
+              except OSError:
+                  pass
+              time.sleep(1)
+          print(s)
+          assert (s["videos"], s["events"], s["linked"]) == (6, 5, 5)
+          assert b"app.js" in get("/")
+          for i in json.loads(get("/api/items?show_false=true"))["items"]:
+              assert get("/api/thumb/" + i["id"])[:2] == b"\xff\xd8"
+          PY
+          docker exec -i app python - < check.py
+      - name: Logg vid fel
+        if: failure()
+        run: docker logs app
