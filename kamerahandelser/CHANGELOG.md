@@ -1,6 +1,7 @@
 ## 1.2.0
 - Appen tar bort AI-data och stillbilder som är äldre än 42 dagar. Ändras med `log_days` och
   `snapshot_days`; 0 stänger av. Kräver att appen får skriva i `/config` och `/media`.
+- Appen tar bort videor som är äldre än 7 dagar. Ändras med `recordings_days`; 0 stänger av.
 - Säkerheten i procent visas inte längre.
 
 ## 1.1.1

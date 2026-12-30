@@ -16,6 +16,7 @@
 | `match_margin` | Tillåten tidsskillnad mellan video och händelse, i sekunder |
 | `log_days` | Antal dagar som AI-data sparas, i loggen och i appen. 0 sparar allt. |
 | `snapshot_days` | Antal dagar som stillbilder sparas. 0 sparar allt. |
+| `recordings_days` | Antal dagar som videor sparas. 0 sparar allt. |
 | `cameras` | `id` = `camera_base` i loggen, `name` = namn i appen, `match` = extra ord som känner igen kameran i filens sökväg |
 | `video_regex` | Eget mönster om filnamnen tolkas fel |
 
@@ -35,8 +36,8 @@ Appen nås bara genom Home Assistant och visas för alla inloggade HA-användare
 `panel_admin: true` i `config.yaml` om bara administratörer ska se den i menyn.
 
 Appen har skrivrätt till HA:s konfigurationsmapp och `/media` för att kunna städa. Den ändrar
-bara AI-loggen och stillbilderna, och lämnar bara ut stillbilder och videor ur de inställda
-mapparna. Inspelningarna ändras aldrig.
+bara AI-loggen, stillbilderna och gamla inspelningar, och lämnar bara ut stillbilder och videor ur de inställda
+mapparna.
 
 ## Städning
 Körs vid start och sedan en gång per dygn. Resultatet syns under **Status**.
@@ -46,7 +47,9 @@ Körs vid start och sedan en gång per dygn. Resultatet syns under **Status**.
 - **Stillbilder** tas bort efter datumet i filnamnet. Bara filer som följer automationens
   namnmönster berörs.
 - Är allt äldre än gränsen tas inget bort, eftersom det tyder på att klockan går fel.
-- **Videor** städas inte av appen.
+- **Videor** tas bort en hel datummapp i taget, med allt innehåll. Bara mappar direkt under
+  `recordings_path` som heter `åååå-mm-dd` berörs. Med 7 dagar sparas dagens mapp och de sju
+  föregående.
 
 ## Rekommendation: skydda stillbilderna
 Filer i `/config/www` kan hämtas utan inloggning via `/local/`. Så här flyttar du nya bilder

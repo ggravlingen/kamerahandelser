@@ -189,10 +189,10 @@ async function step(by) {
 }
 
 function cleaning(c) {
-  const days = n => n ? `${n} dagar` : "allt";
+  const days = n => n ? `i ${n} dagar` : "för alltid";
   const last = c.last;
-  return [`Sparar ${days(c.log_days)} AI-data och ${days(c.snapshot_days)} stillbilder. `,
-    last ? `Senast ${last.time}: ${last.lines} loggrader och ${last.images} bilder borttagna. ` : "Inte körd än.",
+  return [`Sparar AI-data ${days(c.log_days)}, stillbilder ${days(c.snapshot_days)} och videor ${days(c.recordings_days)}. `,
+    last ? `Senast ${last.time}: ${last.lines} loggrader, ${last.images} bilder och ${last.days} dagar med videor borttagna. ` : "Inte körd än.",
     ...(last ? last.errors : []).map(e => el("span", {className: "note"}, e))];
 }
 

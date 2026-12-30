@@ -1,4 +1,4 @@
-"""Tar bort gamla rader ur AI-loggen och gamla stillbilder.
+"""Tar bort gamla rader ur AI-loggen, gamla stillbilder och gamla inspelningar.
 
 Loggen skrivs av en annan process (HA:s shell_command) och får inte tappa rader:
   1. De rader som ska vara kvar skrivs till en ny fil bredvid.
@@ -9,12 +9,15 @@ Om appen avbryts på vägen finns reservlänken kvar, och steg 3 görs vid näst
 """
 import glob
 import os
+import re
+import shutil
 import time
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from . import ailog
 
+DAY_FOLDER = re.compile(r"(\d{4})-(\d\d)-(\d\d)")
 SETTLE = 10  # sekunder som en pågående skrivning får ta
 
 
@@ -115,11 +118,38 @@ def trim_snapshots(folder: Path, cutoff) -> int:
     return len(old)
 
 
+def trim_recordings(root: Path, oldest: date):
+    """Tar bort datummappar (åååå-mm-dd) äldre än oldest. Returnerar (namn, fel)."""
+    found = []
+    for p in root.iterdir():
+        m = DAY_FOLDER.fullmatch(p.name)
+        if not m or p.is_symlink() or not p.is_dir():
+            continue
+        try:
+            found.append((date(*map(int, m.groups())), p))
+        except ValueError:
+            pass
+    if not found or max(found)[0] < oldest:
+        return [], []
+    gone, errors = [], []
+    for day, p in sorted(found):
+        if day >= oldest:
+            break
+        try:
+            shutil.rmtree(p)
+        except OSError as err:
+            if p.exists():
+                errors.append(f"{p.name}: {err.strerror}")
+                continue
+        gone.append(p.name)
+    return gone, errors
+
+
 def run(con, settings, now=None, settle=SETTLE) -> dict:
     """Städar enligt inställningarna. 0 dagar betyder att inget tas bort."""
     now = now or time.time()
     out = {"time": datetime.fromtimestamp(now).strftime("%Y-%m-%d %H:%M"),
-           "lines": 0, "images": 0, "errors": []}
+           "lines": 0, "images": 0, "days": 0, "errors": []}
     if settings.log_days:
         cutoff = now - settings.log_days * 86400
         try:
@@ -136,6 +166,18 @@ def run(con, settings, now=None, settle=SETTLE) -> dict:
             out["images"] = trim_snapshots(settings.snapshots, now - settings.snapshot_days * 86400)
         except OSError as err:
             out["errors"].append(f"Stillbilderna: {err.strerror}")
-    print(f"Städning: {out['lines']} loggrader och {out['images']} bilder borttagna."
+    if settings.recordings_days:
+        oldest = date.fromtimestamp(now) - timedelta(days=settings.recordings_days)
+        try:
+            gone, errors = trim_recordings(settings.recordings, oldest)
+            out["days"] = len(gone)
+            out["errors"] += [f"Inspelningar {e}" for e in errors]
+            with con:
+                con.executemany("DELETE FROM videos WHERE substr(path,1,11)=?",
+                                [(f"{name}/",) for name in gone])
+        except OSError as err:
+            out["errors"].append(f"Inspelningarna: {err.strerror}")
+    print(f"Städning: {out['lines']} loggrader, {out['images']} bilder och "
+          f"{out['days']} dagar med inspelningar borttagna."
           + "".join(f" Fel, {e}." for e in out["errors"]), flush=True)
     return out

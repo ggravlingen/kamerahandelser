@@ -29,6 +29,7 @@ options:
   match_margin: 15
   log_days: 42
   snapshot_days: 42
+  recordings_days: 7
   cameras:
     - id: front_door
       name: Front Door
@@ -41,6 +42,7 @@ schema:
   match_margin: int(0,300)
   log_days: int(0,3650)
   snapshot_days: int(0,3650)
+  recordings_days: int(0,3650)
   cameras:
     - id: str
       name: str

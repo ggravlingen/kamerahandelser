@@ -196,6 +196,7 @@ def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
                        "bad": count("SELECT coalesce(sum(bad),0) FROM logs")},
             "snapshots": {"path": shown(settings.snapshots), "ok": settings.snapshots.is_dir()},
             "cleanup": {"log_days": settings.log_days, "snapshot_days": settings.snapshot_days,
+                        "recordings_days": settings.recordings_days,
                         "last": indexer.cleaned},
             "videos": count("SELECT count(*) FROM videos"),
             "unprobed": count("SELECT count(*) FROM videos WHERE probed=0"),

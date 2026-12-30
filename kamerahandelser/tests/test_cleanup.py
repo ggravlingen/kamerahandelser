@@ -121,9 +121,10 @@ def test_trim_snapshots_only_touches_old_snapshots(tmp_path):
     assert not any(p.exists() for p in old) and all(p.exists() for p in keep)
 
 
-def settings(tmp_path, log_days=42, snapshot_days=42):
+def settings(tmp_path, log_days=42, snapshot_days=42, recordings_days=0):
     return SimpleNamespace(ai_log=str(tmp_path / "ai.jsonl"), snapshots=tmp_path / "s",
-                           log_days=log_days, snapshot_days=snapshot_days)
+                           log_days=log_days, snapshot_days=snapshot_days,
+                           recordings=tmp_path / "rec", recordings_days=recordings_days)
 
 
 def test_wrong_clock_removes_nothing(log, tmp_path):
@@ -145,3 +146,45 @@ def test_run_index_zero_days_and_errors(log, tmp_path):
     out = cleanup.run(con, settings(tmp_path), NOW.timestamp(), 0)
     assert out["lines"] == 3 and len(out["errors"]) == 1  # bildmappen saknas
     assert [r[0] for r in con.execute("SELECT key FROM events")] == ["b"]
+
+
+def clip(root, name):
+    p = root / name / "djur" / "a.mp4"
+    p.parent.mkdir(parents=True)
+    p.write_bytes(b"x")
+    return p
+
+
+def test_recordings(tmp_path):
+    root, outside = tmp_path / "rec", clip(tmp_path, "annat")
+    old = [clip(root, "2026-12-22"), clip(root, "2025-01-01")]
+    keep = [clip(root, n) for n in ("2026-12-23", "2026-12-30", "2020-01-01 semester", "sparat", "2020-13-45")]
+    (root / "2020-01-02").symlink_to(outside.parent.parent)
+    (root / "2020-01-03").write_text("en fil, ingen mapp")
+    con = db.init(tmp_path / "i.db")
+    con.executemany("INSERT INTO videos(path,start) VALUES(?,0)",
+                    [(p.relative_to(root).as_posix(),) for p in old + keep])
+    con.commit()
+    out = cleanup.run(con, settings(tmp_path, 0, 0, 7), NOW.timestamp(), 0)
+    assert out["days"] == 2 and out["errors"] == []
+    assert not any(p.parent.parent.exists() for p in old)
+    assert all(p.exists() for p in [*keep, outside, root / "2020-01-02", root / "2020-01-03"])
+    assert con.execute("SELECT count(*) FROM videos").fetchone()[0] == len(keep)
+
+
+def test_recordings_off_and_wrong_clock(tmp_path):
+    p = clip(tmp_path / "rec", "2026-12-01")
+    con = db.init(tmp_path / "i.db")
+    assert cleanup.run(con, settings(tmp_path, 0, 0, 0), NOW.timestamp(), 0)["days"] == 0
+    assert cleanup.run(con, settings(tmp_path, 0, 0, 7), NOW.timestamp(), 0)["days"] == 0
+    assert p.exists()
+
+
+def test_recordings_error_is_reported(tmp_path, monkeypatch):
+    clip(tmp_path / "rec", "2026-12-01"), clip(tmp_path / "rec", "2026-12-30")
+
+    def fail(_):
+        raise OSError(13, "Åtkomst nekad")
+    monkeypatch.setattr(cleanup.shutil, "rmtree", fail)
+    out = cleanup.run(db.init(tmp_path / "i.db"), settings(tmp_path, 0, 0, 7), NOW.timestamp(), 0)
+    assert out["days"] == 0 and out["errors"] == ["Inspelningar 2026-12-01: Åtkomst nekad"]
