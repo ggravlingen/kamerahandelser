@@ -1,5 +1,5 @@
 name: Kamerahändelser
-version: "1.1.1"
+version: "1.2.0"
 slug: kamerahandelser
 description: Bläddra, sök och spela upp kamerainspelningar tillsammans med AI-beskrivningar
 url: https://github.com/ggravlingen/kamerahandelser
@@ -15,10 +15,10 @@ panel_title: Kamerahändelser
 panel_admin: false
 map:
   - type: media
-    read_only: true
+    read_only: false
     path: /media
   - type: homeassistant_config
-    read_only: true
+    read_only: false
     path: /homeassistant
 backup_exclude:
   - thumbs/*
@@ -27,6 +27,9 @@ options:
   ai_log: /config/llm_debug.jsonl
   snapshots_path: /config/www/kamera
   match_margin: 15
+  log_days: 42
+  snapshot_days: 42
+  recordings_days: 7
   cameras:
     - id: front_door
       name: Front Door
@@ -37,6 +40,9 @@ schema:
   ai_log: str
   snapshots_path: str
   match_margin: int(0,300)
+  log_days: int(0,3650)
+  snapshot_days: int(0,3650)
+  recordings_days: int(0,3650)
   cameras:
     - id: str
       name: str

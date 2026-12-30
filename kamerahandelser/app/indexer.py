@@ -3,7 +3,7 @@ import threading
 import time
 import traceback
 
-from . import ailog, db, matcher, media, videos
+from . import ailog, cleanup, db, matcher, media, videos
 
 INTERVAL = 30
 FULL_EVERY = 86400
@@ -17,6 +17,7 @@ class Indexer(threading.Thread):
         self.names = {c.id: c.name for c in settings.cameras}
         self.pending, self.last_full, self.stop = {}, 0.0, threading.Event()
         self.cameras = None
+        self.cleaned, self.last_clean = None, 0.0
 
     def camera_words(self, con):
         cams = {c.id: [c.id, c.name, *c.words] for c in self.s.cameras}
@@ -35,7 +36,7 @@ class Indexer(threading.Thread):
         self.cameras = cams
         if full:
             self.last_full = time.time()
-            media.prune(self.s.data / "thumbs")
+            media.prune(self.s.data / "thumbs", self.s.snapshot_days or 90)
         if changed or full:
             matcher.rebuild(con, self.s.margin, self.names)
         return self.probe(con)
@@ -55,12 +56,20 @@ class Indexer(threading.Thread):
             matcher.rebuild(con, self.s.margin, self.names)
         return len(rows) == PROBE_BATCH
 
+    def clean(self, con):
+        """Städar en gång per dygn, efter att loggen har lästs in."""
+        if time.time() - self.last_clean > FULL_EVERY:
+            self.last_clean = time.time()
+            self.cleaned = cleanup.run(con, self.s)
+            matcher.rebuild(con, self.s.margin, self.names)
+
     def run(self):
         con = db.connect(self.db_path)
         while not self.stop.is_set():
             more = False
             try:
                 more = self.update(con)
+                self.clean(con)
             except Exception:  # tråden ska aldrig dö
                 con.rollback()
                 traceback.print_exc()

@@ -20,6 +20,9 @@ class Settings:
     snapshots: Path
     data: Path
     margin: int = 15
+    log_days: int = 0
+    snapshot_days: int = 0
+    recordings_days: int = 0
     video_regex: str = ""
     cameras: list = field(default_factory=list)
 
@@ -56,6 +59,9 @@ def load(options_file="/data/options.json", data="/data") -> Settings:
         snapshots=Path(ha_path(o.get("snapshots_path") or "/config/www/kamera")),
         data=Path(data),
         margin=int(o.get("match_margin", 15)),
+        log_days=int(o.get("log_days") or 0),
+        snapshot_days=int(o.get("snapshot_days") or 0),
+        recordings_days=int(o.get("recordings_days") or 0),
         video_regex=regex,
         cameras=cameras,
     )
