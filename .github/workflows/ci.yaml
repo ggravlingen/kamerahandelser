@@ -38,8 +38,6 @@ jobs:
           - {arch: aarch64, platform: linux/arm64}
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      DOCKER_DEFAULT_PLATFORM: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-qemu-action@v4  # kör aarch64 emulerat
@@ -47,8 +45,12 @@ jobs:
         with:
           platforms: arm64
       - name: Bygg
+        env: # inte för hela jobbet: QEMU-steget måste köra sin egen amd64-avbildning
+          DOCKER_DEFAULT_PLATFORM: ${{ matrix.platform }}
         run: docker build --build-arg BUILD_VERSION=ci --build-arg BUILD_ARCH=${{ matrix.arch }} -t app .
       - name: Starta och kontrollera att appen svarar
+        env:
+          DOCKER_DEFAULT_PLATFORM: ${{ matrix.platform }}
         run: |
           # Exempeldata skapas med avbildningens egen ffmpeg
           mkdir demo
@@ -76,4 +78,4 @@ jobs:
           docker exec -i app python - < check.py
       - name: Logg vid fel
         if: failure()
-        run: docker logs app
+        run: docker logs app || true
