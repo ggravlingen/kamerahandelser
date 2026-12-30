@@ -26,6 +26,10 @@ TS = T.timestamp()
     ("2026-12-30/rörelse/vardagsrum/223131.mp4", "vardagsrum", "rörelse", TS),
     ("2026-12-30/Besök/2026-12-30T22:31:31.mkv", None, "besök", TS),
     ("2026-12-30/djur/2026-12-30_klipp.mp4", None, "djur", None),
+    *[(f"2026-12-30/djur/{name}_front_door_hogupplost_videostrom.mp4", "front_door", "djur",
+       datetime(2026, 12, 30, *clock).timestamp())
+      for name, clock in (("223131_456", (22, 31, 31)), ("201231_45", (20, 12, 31)),
+                          ("200559_99", (20, 5, 59)), ("000003_7", (0, 0, 3)))],
     ("2026-12-30/klipp.mp4", None, "okänd", None),
     ("2026-12-30/djur/99-99-99.mp4", None, "djur", None),
 ])

@@ -48,7 +48,8 @@ def parse_start(rel: Path):
         return float(m[1])
     for folder in reversed(rel.parts[:-1]):
         if d := DATE.search(folder):
-            for m in CLOCK.finditer(DATE.sub(" ", stem)):
+            # Namnet kan börja med klockslaget: 201231_45_... är 20:12:31, inte ett datum
+            for m in (*CLOCK.finditer(stem[:6]), *CLOCK.finditer(DATE.sub(" ", stem))):
                 if ts := _stamp(d.groups() + m.groups()):
                     return ts
             break
