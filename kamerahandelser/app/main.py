@@ -103,6 +103,10 @@ def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
                 "size": v["size"], "offset": round(offset, 1),
                 "quality": split_quality(v["path"])[1]}
 
+    def video_frame(v):
+        return media.thumb(inside(settings.recordings, v["path"]), thumbs,
+                           min(2.0, (v["duration"] or 0) / 2))
+
     def public(r):
         return {k: r[k] for k in PUBLIC} | {
             "time": datetime.fromtimestamp(r["ts"]).strftime("%H:%M:%S")}
@@ -170,6 +174,14 @@ def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
                             content_disposition_type="attachment" if download else "inline",
                             headers={"Cache-Control": "private, max-age=3600"})
 
+    @app.get("/api/poster/{vid}")
+    def poster(vid: int):
+        """En bildruta ur videon, till skillnad från /api/thumb som helst visar stillbilden."""
+        result = video_frame(one("SELECT * FROM videos WHERE id=?", (vid,)))
+        if not result:
+            raise HTTPException(404, "Ingen bild")
+        return FileResponse(result, headers={"Cache-Control": "private, max-age=86400"})
+
     @app.get("/api/snap/{eid}/{n}")
     def snap(eid: int, n: int):
         name = one("SELECT snapshot FROM events WHERE id=?", (eid,))["snapshot"]
@@ -187,9 +199,7 @@ def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
             if found := snaps(name):
                 result = media.thumb(found[0][1], thumbs)
         if not result and r["video_id"]:
-            v = one("SELECT * FROM videos WHERE id=?", (r["video_id"],))
-            result = media.thumb(inside(settings.recordings, v["path"]), thumbs,
-                                 min(2.0, (v["duration"] or 0) / 2))
+            result = video_frame(one("SELECT * FROM videos WHERE id=?", (r["video_id"],)))
         if not result:
             raise HTTPException(404, "Ingen bild")
         return FileResponse(result, headers={"Cache-Control": "private, max-age=86400"})

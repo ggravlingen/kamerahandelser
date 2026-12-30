@@ -250,6 +250,14 @@ def test_two_qualities_are_one_clip(demo):
     assert single["qualities"] == [] and single["video"]["quality"] is None
 
 
+def test_poster_is_a_frame_from_the_video(demo):
+    i = get(demo, q="rådjur")[0]
+    r = demo.get(f"/api/poster/{i['video_id']}")
+    assert r.headers["content-type"] == "image/jpeg"
+    assert r.content != demo.get(f"/api/thumb/{i['id']}").content
+    assert demo.get("/api/poster/99999").status_code == 404
+
+
 def test_primary_quality():
     def names(*paths):
         return sorted(v["path"] for v in videos.primary([{"path": p} for p in paths]))
