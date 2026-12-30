@@ -16,7 +16,7 @@ from .settings import load, shown
 
 INGRESS = "172.30.32.2"
 PUBLIC = ("id", "day", "camera", "camera_name", "category", "is_false", "failed", "confidence",
-          "title", "description", "video_id", "event_id")
+          "title", "description", "species", "video_id", "event_id")
 
 
 def inside(root: Path, rel: str) -> Path:

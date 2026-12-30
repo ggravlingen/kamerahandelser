@@ -34,7 +34,8 @@ function dayName(day) {
   return diff === 0 ? `I dag, ${date}` : diff === 1 ? `I går, ${date}` : date;
 }
 
-const kind = i => cap(i.category) + (i.event_id && !i.failed ? ` (${i.confidence}%)` : "");
+// Djur visas med art när AI:n har angett en: "🐾 Rådjur (85%)"
+const kind = i => (i.species ? `🐾 ${cap(i.species)}` : cap(i.category)) + (i.event_id && !i.failed ? ` (${i.confidence}%)` : "");
 
 function notes(i) {
   return [i.failed && "AI-analys misslyckades", i.is_false && "Falsklarm",

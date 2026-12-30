@@ -180,6 +180,28 @@ def test_api_filters_and_search(demo):
     assert {i["day"] for i in get(demo, date_from=day, date_to=day)} == {day}
 
 
+def test_species_on_cards(demo):
+    assert {i["category"]: i["species"] for i in get(demo) if i["event_id"]} == {
+        "djur": "rådjur", "fordon": "", "person": ""}
+
+
+def test_upgrade_from_older_items_table(tmp_path):
+    """Version 1.0.0 saknade kolumnen species. Händelserna ska finnas kvar."""
+    path = tmp_path / "i.db"
+    con = db.init(path)
+    log = tmp_path / "ai.jsonl"
+    log.write_text(json.dumps(entry(T, animal={"species": ["rådjur", "kråka"]})[1]) + "\n")
+    ailog.read(con, str(log))
+    con.execute("ALTER TABLE items DROP COLUMN species")
+    con.execute("PRAGMA user_version=0")
+    con.commit()
+    con.close()
+    con = db.init(path)
+    matcher.rebuild(con, 15, {})
+    assert con.execute("SELECT species FROM items").fetchone()[0] == "rådjur, kråka"
+    con.close()
+
+
 def test_api_paging(demo):
     seen, cursor = [], ""
     while cursor is not None:
