@@ -1,4 +1,5 @@
 import glob
+import hashlib
 import json
 import os
 import re
@@ -7,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import db, media
@@ -17,6 +18,21 @@ from .settings import load, shown
 INGRESS = "172.30.32.2"
 PUBLIC = ("id", "day", "camera", "camera_name", "category", "is_false", "failed", "confidence",
           "title", "description", "species", "video_id", "event_id")
+
+
+STATIC = Path(__file__).parent / "static"
+
+
+def index_html() -> str:
+    """Startsidan, med innehållets hash i adressen till CSS och JS.
+
+    Då kan webbläsaren aldrig para ihop en ny sida med en gammal cachad fil.
+    """
+    page = (STATIC / "index.html").read_text(encoding="utf-8")
+    for name in ("style.css", "app.js"):
+        digest = hashlib.sha256((STATIC / name).read_bytes()).hexdigest()[:12]
+        page = page.replace(f'"{name}"', f'"{name}?v={digest}"')
+    return page
 
 
 def inside(root: Path, rel: str) -> Path:
@@ -49,8 +65,7 @@ def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
         if allowed and (request.client is None or request.client.host not in allowed):
             return PlainTextResponse("Endast via Home Assistant", 403)
         response = await call_next(request)
-        if not request.url.path.startswith(("/api/thumb", "/api/snap", "/api/video")):
-            response.headers["Cache-Control"] = "no-cache"
+        response.headers.setdefault("Cache-Control", "no-cache")
         return response
 
     def rows(sql, args=()):
@@ -189,7 +204,14 @@ def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
                          "start": datetime.fromtimestamp(v["start"]).strftime("%Y-%m-%d %H:%M:%S"),
                          "from_name": v["name_start"] is not None} for v in samples]}
 
-    app.mount("/", StaticFiles(directory=Path(__file__).parent / "static", html=True))
+    page = index_html()
+
+    @app.get("/")
+    @app.get("/index.html")
+    def index():
+        return HTMLResponse(page, headers={"Cache-Control": "no-store"})
+
+    app.mount("/", StaticFiles(directory=STATIC))
     return app
 
 
