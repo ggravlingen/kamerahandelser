@@ -1,3 +1,8 @@
+## 1.2.0
+- Appen tar bort AI-data och stillbilder som är äldre än 42 dagar. Ändras med `log_days` och
+  `snapshot_days`; 0 stänger av. Kräver att appen får skriva i `/config` och `/media`.
+- Säkerheten i procent visas inte längre.
+
 ## 1.1.1
 - Rättat: sidan kunde visas trasig efter en uppdatering, med stora svarta rutor, eftersom
   webbläsaren använde en gammal stilmall.

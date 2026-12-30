@@ -34,8 +34,8 @@ function dayName(day) {
   return diff === 0 ? `I dag, ${date}` : diff === 1 ? `I går, ${date}` : date;
 }
 
-// Djur visas med art när AI:n har angett en: "🐾 Rådjur (85%)"
-const kind = i => (i.species ? `🐾 ${cap(i.species)}` : cap(i.category)) + (i.event_id && !i.failed ? ` (${i.confidence}%)` : "");
+// Djur visas med art när AI:n har angett en: "🐾 Rådjur"
+const kind = i => i.species ? `🐾 ${cap(i.species)}` : cap(i.category);
 
 function notes(i) {
   return [i.failed && "AI-analys misslyckades", i.is_false && "Falsklarm",
@@ -188,6 +188,14 @@ async function step(by) {
   open(current + by);
 }
 
+function cleaning(c) {
+  const days = n => n ? `${n} dagar` : "allt";
+  const last = c.last;
+  return [`Sparar ${days(c.log_days)} AI-data och ${days(c.snapshot_days)} stillbilder. `,
+    last ? `Senast ${last.time}: ${last.lines} loggrader och ${last.images} bilder borttagna. ` : "Inte körd än.",
+    ...(last ? last.errors : []).map(e => el("span", {className: "note"}, e))];
+}
+
 async function showStatus() {
   const box = $("status-body");
   $("status").showModal();
@@ -199,7 +207,8 @@ async function showStatus() {
       ...place("Stillbilder", s.snapshots),
       el("dt", {}, "Videor"), el("dd", {}, s.videos + (s.unprobed ? ` (${s.unprobed} analyseras)` : "")),
       el("dt", {}, "AI-händelser"), el("dd", {}, `${s.events}, varav ${s.linked} kopplade till video`),
-      el("dt", {}, "Trasiga loggrader"), el("dd", {}, String(s.ai_log.bad)));
+      el("dt", {}, "Trasiga loggrader"), el("dd", {}, String(s.ai_log.bad)),
+      el("dt", {}, "Städning"), el("dd", {}, ...cleaning(s.cleanup)));
     const samples = s.samples.map(v => el("p", {}, el("code", {}, v.path), el("br"),
       `Kamera: ${v.camera || "okänd"} · Typ: ${v.type} · Start: ${v.start} (${v.from_name ? "ur namnet" : "ur filens ändringstid"})`));
     box.replaceChildren(el("div", {className: "text"}, dl,

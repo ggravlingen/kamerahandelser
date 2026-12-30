@@ -14,6 +14,8 @@
 | `ai_log` | Filen som `shell_command.llm_debug_log` skriver till. **Kontrollera den här.** Sökvägen står i `configuration.yaml`. Den måste ligga under `/config` eller `/media`. |
 | `snapshots_path` | Mappen med stillbilderna |
 | `match_margin` | Tillåten tidsskillnad mellan video och händelse, i sekunder |
+| `log_days` | Antal dagar som AI-data sparas, i loggen och i appen. 0 sparar allt. |
+| `snapshot_days` | Antal dagar som stillbilder sparas. 0 sparar allt. |
 | `cameras` | `id` = `camera_base` i loggen, `name` = namn i appen, `match` = extra ord som känner igen kameran i filens sökväg |
 | `video_regex` | Eget mönster om filnamnen tolkas fel |
 
@@ -32,8 +34,19 @@ video och hur de senaste filerna tolkas.
 Appen nås bara genom Home Assistant och visas för alla inloggade HA-användare. Sätt
 `panel_admin: true` i `config.yaml` om bara administratörer ska se den i menyn.
 
-Appen har läsrätt till HA:s konfigurationsmapp för att nå loggen och bilderna. Den lämnar
-bara ut stillbilder och videor ur de inställda mapparna.
+Appen har skrivrätt till HA:s konfigurationsmapp och `/media` för att kunna städa. Den ändrar
+bara AI-loggen och stillbilderna, och lämnar bara ut stillbilder och videor ur de inställda
+mapparna. Inspelningarna ändras aldrig.
+
+## Städning
+Körs vid start och sedan en gång per dygn. Resultatet syns under **Status**.
+
+- **AI-loggen** byts ut i ett enda steg, och rader som skrivs under tiden förs över. Avbryts
+  städningen ligger reservkopian `.<loggfil>.bak` kvar och återställs vid nästa körning.
+- **Stillbilder** tas bort efter datumet i filnamnet. Bara filer som följer automationens
+  namnmönster berörs.
+- Är allt äldre än gränsen tas inget bort, eftersom det tyder på att klockan går fel.
+- **Videor** städas inte av appen.
 
 ## Rekommendation: skydda stillbilderna
 Filer i `/config/www` kan hämtas utan inloggning via `/local/`. Så här flyttar du nya bilder

@@ -10,6 +10,12 @@ configuration:
   match_margin:
     name: Marginal vid koppling (sekunder)
     description: Hur långt före eller efter en video en AI-händelse får ligga och ändå höra till den.
+  log_days:
+    name: Spara AI-data (dagar)
+    description: Äldre rader tas bort ur AI-loggen och ur appen en gång per dygn. 0 sparar allt.
+  snapshot_days:
+    name: Spara stillbilder (dagar)
+    description: Äldre stillbilder tas bort en gång per dygn. 0 sparar allt.
   cameras:
     name: Kameror
     description: id ska vara samma som camera_base i loggen. match är extra ord i sökvägen, separerade med komma.
