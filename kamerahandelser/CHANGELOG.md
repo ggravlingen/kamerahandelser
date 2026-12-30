@@ -2,6 +2,9 @@
 - Klipp som finns både låg- och högupplösta visas som en händelse, med val av kvalitet i spelaren.
 - Klippvyn visar upplösning, format, storlek och datatakt.
 
+## 1.2.1
+- Rättat: vissa klipp mellan kl. 20 och 21 fick starttiden ur filens ändringstid i stället för namnet.
+
 ## 1.2.0
 - Appen tar bort AI-data och stillbilder som är äldre än 42 dagar. Ändras med `log_days` och
   `snapshot_days`; 0 stänger av. Kräver att appen får skriva i `/config` och `/media`.
