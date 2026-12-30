@@ -1,0 +1,242 @@
+"use strict";
+// Alla adresser är relativa, eftersom appen ligger under HA:s ingress-sökväg.
+const $ = id => document.getElementById(id);
+const FIELDS = ["q", "camera", "category", "date_from", "date_to"];
+let items = [], cursor = null, request = 0, loading = false, current = -1, opening = 0;
+
+function el(tag, props = {}, ...kids) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids.filter(k => k !== null && k !== undefined && k !== ""));
+  return node;
+}
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
+
+async function api(path) {
+  const r = await fetch(path);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+function query(before) {
+  const p = new URLSearchParams();
+  for (const f of FIELDS) if ($(f).value.trim()) p.set(f, $(f).value.trim());
+  if ($("show_false").checked) p.set("show_false", "true");
+  if (before) p.set("before", before);
+  return p;
+}
+
+function dayName(day) {
+  const d = new Date(day + "T12:00:00"), today = new Date();
+  const diff = Math.round((today.setHours(12, 0, 0, 0) - d) / 864e5);
+  const date = d.toLocaleDateString("sv-SE", {
+    weekday: "long", day: "numeric", month: "long",
+    year: d.getFullYear() === today.getFullYear() ? undefined : "numeric"});
+  return diff === 0 ? `I dag, ${date}` : diff === 1 ? `I går, ${date}` : date;
+}
+
+const kind = i => cap(i.category) + (i.event_id && !i.failed ? ` (${i.confidence}%)` : "");
+
+function notes(i) {
+  return [i.failed && "AI-analys misslyckades", i.is_false && "Falsklarm",
+          !i.event_id && "Ingen AI-data", !i.video_id && "Ingen video"]
+    .filter(Boolean).join(" · ");
+}
+
+function card(i) {
+  const img = el("img", {src: `api/thumb/${i.id}`, loading: "lazy", alt: ""});
+  img.onerror = () => img.remove();
+  const b = el("button", {type: "button", className: "card"},
+    el("span", {className: "pic"}, img),
+    el("span", {className: "info"},
+      el("span", {className: "meta"}, el("b", {}, i.time.slice(0, 5)), ` ${i.camera_name}`),
+      el("span", {className: "what"}, kind(i)),
+      i.description && el("span", {className: "desc"}, i.description),
+      notes(i) && el("span", {className: "note"}, notes(i))));
+  b.onclick = () => open(items.indexOf(i));
+  return b;
+}
+
+function draw(added) {
+  for (const i of added) {
+    let grid = $("list").lastElementChild;
+    if (!grid || grid.dataset.day !== i.day) {
+      $("list").append(el("h2", {}, dayName(i.day)));
+      grid = el("div", {className: "grid"});
+      grid.dataset.day = i.day;
+      $("list").append(grid);
+    }
+    grid.append(card(i));
+  }
+}
+
+async function load(reset) {
+  if (!reset && (loading || !cursor)) return;
+  const mine = ++request;
+  loading = true;
+  try {
+    const r = await api("api/items?" + query(reset ? null : cursor));
+    if (mine !== request) return;
+    if (reset) { items = []; $("list").replaceChildren(); }
+    items.push(...r.items);
+    cursor = r.next;
+    draw(r.items);
+    $("message").textContent = items.length ? "" :
+      [...query()].length ? "Inga händelser matchar." : "Inga händelser än. Öppna Status för att se vad appen hittar.";
+  } catch {
+    if (mine === request) $("message").textContent = "Kunde inte hämta händelser. Försök igen om en stund.";
+  } finally {
+    if (mine === request) loading = false;
+  }
+  if (mine === request && cursor && $("more").getBoundingClientRect().top < innerHeight + 600) load(false);
+}
+
+function changed() {
+  $("clear").hidden = ![...query()].length;
+  load(true);
+}
+
+async function loadFilters() {
+  const f = await api("api/filters");
+  const fill = (id, options) => {
+    const sel = $(id), old = sel.value;
+    sel.length = 1;
+    for (const [value, text] of options) sel.add(new Option(text, value));
+    sel.value = old;
+    if (sel.selectedIndex < 0) sel.selectedIndex = 0;
+  };
+  fill("camera", f.cameras.filter(c => c.id).map(c => [c.id, c.name]));
+  fill("category", f.categories.map(c => [c, cap(c)]));
+}
+
+function stopVideo() {
+  const v = $("clip-body").querySelector("video");
+  if (v) { v.onerror = null; v.pause(); v.removeAttribute("src"); v.load(); }
+}
+
+function player(v, poster) {
+  const video = el("video", {controls: true, playsInline: true, preload: "metadata", poster});
+  video.setAttribute("playsinline", "");
+  video.onloadedmetadata = () => { if (v.offset > 5) video.currentTime = v.offset - 3; };
+  const stage = el("div", {className: "stage"}, video);
+  video.onerror = () => stage.after(el("p", {className: "text"},
+    `Videon går inte att spela här${v.codec ? ` (format: ${v.codec})` : ""}. Ladda ner den i stället.`));
+  video.src = `api/video/${v.id}`;
+  return stage;
+}
+
+function facts(d) {
+  const a = d.animal, v = d.vehicle, list = x => Array.isArray(x) ? x.join(", ") : x;
+  const rows = [
+    ["Art", list(a.species)], ["Storlek", a.size], ["Färg", a.color || v.color],
+    ["Bedömning", a.uncertainty_note], ["Modell", v.model], ["Regnr", v.license_plate],
+    ["Utlöst av", d.sensor_type], ["Fil", d.video && d.video.path]];
+  const dl = el("dl");
+  for (const [k, x] of rows) if (x) dl.append(el("dt", {}, k), el("dd", {}, cap(String(x))));
+  return dl;
+}
+
+async function open(index) {
+  const i = items[index];
+  if (!i) return;
+  const mine = ++opening;
+  current = index;
+  $("prev").disabled = index === 0;
+  $("next").disabled = index === items.length - 1 && !cursor;
+  if (!$("clip").open) $("clip").showModal();
+  let d;
+  try { d = await api(`api/items/${i.id}`); } catch {
+    if (mine === opening) { stopVideo(); $("clip-body").replaceChildren(el("p", {className: "text"}, "Händelsen finns inte längre.")); }
+    return;
+  }
+  if (mine !== opening || !$("clip").open) return;
+  stopVideo();
+  const snap = n => `api/snap/${d.event_id}/${n}`;
+  const stage = d.video ? player(d.video, `api/thumb/${d.id}`)
+    : el("div", {className: "stage"}, d.snaps.length ? el("img", {src: snap(d.snaps[0]), alt: "Stillbild 1"}) : "");
+  const strip = el("div", {className: "snaps"}, ...d.snaps.map(n => {
+    const b = el("button", {type: "button"}, el("img", {src: snap(n), alt: `Visa stillbild ${n}`}));
+    b.onclick = () => {
+      const video = stage.querySelector("video");
+      if (video) { video.pause(); video.hidden = true; }
+      let img = stage.querySelector("img");
+      if (!img) stage.append(img = el("img"));
+      img.src = snap(n);
+      img.alt = `Stillbild ${n}`;
+      back.hidden = !video;
+    };
+    return b;
+  }));
+  const back = el("button", {type: "button", hidden: true}, "Visa videon");
+  back.onclick = () => {
+    stage.querySelector("img").remove();
+    stage.querySelector("video").hidden = false;
+    back.hidden = true;
+  };
+  $("clip-body").replaceChildren(stage, strip, el("div", {className: "text"},
+    el("h3", {id: "clip-title"}, d.title || kind(d)),
+    el("span", {className: "meta"}, `${dayName(d.day)} kl. ${d.time} · ${d.camera_name} · ${kind(d)}`),
+    d.description && el("p", {}, d.description),
+    notes(d) && el("span", {className: "note"}, notes(d)),
+    facts(d), el("div", {className: "row"}, back,
+      d.video && el("a", {className: "btn", href: `api/video/${d.video.id}?download=1`, download: ""}, "Ladda ner video"))));
+  $("clip").scrollTop = 0;
+}
+
+async function step(by) {
+  if (current + by >= items.length) await load(false);
+  open(current + by);
+}
+
+async function showStatus() {
+  const box = $("status-body");
+  $("status").showModal();
+  try {
+    const s = await api("api/status");
+    const place = (name, x) => [el("dt", {}, name),
+      el("dd", {}, el("code", {}, x.path), " ", x.ok ? "finns" : el("span", {className: "note"}, "hittas inte"))];
+    const dl = el("dl", {}, ...place("Inspelningar", s.recordings), ...place("AI-logg", s.ai_log),
+      ...place("Stillbilder", s.snapshots),
+      el("dt", {}, "Videor"), el("dd", {}, s.videos + (s.unprobed ? ` (${s.unprobed} analyseras)` : "")),
+      el("dt", {}, "AI-händelser"), el("dd", {}, `${s.events}, varav ${s.linked} kopplade till video`),
+      el("dt", {}, "Trasiga loggrader"), el("dd", {}, String(s.ai_log.bad)));
+    const samples = s.samples.map(v => el("p", {}, el("code", {}, v.path), el("br"),
+      `Kamera: ${v.camera || "okänd"} · Typ: ${v.type} · Start: ${v.start} (${v.from_name ? "ur namnet" : "ur filens ändringstid"})`));
+    box.replaceChildren(el("div", {className: "text"}, dl,
+      samples.length ? el("strong", {}, "Så tolkas de senaste filerna") : "", ...samples));
+  } catch { box.replaceChildren(el("p", {className: "text"}, "Kunde inte hämta status.")); }
+}
+
+let timer;
+$("q").oninput = () => { clearTimeout(timer); timer = setTimeout(changed, 250); };
+for (const f of [...FIELDS.slice(1), "show_false"]) $(f).onchange = changed;
+$("filters").onsubmit = e => { e.preventDefault(); $("q").blur(); };
+$("clear").onclick = () => { $("filters").reset(); changed(); };
+$("prev").onclick = () => step(-1);
+$("next").onclick = () => step(1);
+$("close").onclick = () => $("clip").close();
+$("clip").onclose = () => { opening++; stopVideo(); $("clip-body").replaceChildren(); };
+$("clip").onkeydown = e => {
+  if (e.target.tagName === "VIDEO") return;
+  if (e.key === "ArrowLeft" && current > 0) step(-1);
+  if (e.key === "ArrowRight" && !$("next").disabled) step(1);
+};
+$("status-btn").onclick = showStatus;
+$("status-close").onclick = () => $("status").close();
+new IntersectionObserver(e => { if (e[0].isIntersecting) load(false); }, {rootMargin: "600px"}).observe($("more"));
+
+// Hämta nytt var 30:e sekund när listan ligger överst och inget klipp är öppet.
+setInterval(async () => {
+  if (document.hidden || loading || $("clip").open || scrollY > 100) return;
+  const mine = request;
+  try {
+    const r = await api("api/items?" + query());
+    const sig = list => JSON.stringify(list.slice(0, r.items.length));
+    if (mine === request && !$("clip").open && scrollY <= 100 && sig(r.items) !== sig(items)) {
+      load(true);
+      loadFilters().catch(() => {});
+    }
+  } catch { /* nästa varv */ }
+}, 30000);
+
+loadFilters().catch(() => {});
+load(true);

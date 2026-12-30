@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Kamerahändelser</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <form id="filters" role="search">
+    <input type="search" id="q" placeholder="Sök, t.ex. rådjur eller ABC123" aria-label="Sök">
+    <div class="row">
+      <select id="camera" aria-label="Kamera"><option value="">Alla kameror</option></select>
+      <select id="category" aria-label="Typ"><option value="">Alla typer</option></select>
+      <label class="date">Från <input type="date" id="date_from"></label>
+      <label class="date">Till <input type="date" id="date_to"></label>
+      <label class="check"><input type="checkbox" id="show_false"> Visa falsklarm</label>
+      <button type="button" id="clear" hidden>Rensa</button>
+      <button type="button" id="status-btn">Status</button>
+    </div>
+  </form>
+</header>
+<main>
+  <div id="list"></div>
+  <p id="message" role="status"></p>
+  <div id="more"></div>
+</main>
+<dialog id="clip" aria-labelledby="clip-title">
+  <div class="bar">
+    <button type="button" id="prev">← Nyare</button>
+    <button type="button" id="next">Äldre →</button>
+    <button type="button" id="close" class="end">Stäng</button>
+  </div>
+  <div id="clip-body"></div>
+</dialog>
+<dialog id="status">
+  <div class="bar"><strong>Status</strong><button type="button" id="status-close" class="end">Stäng</button></div>
+  <div id="status-body"></div>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>

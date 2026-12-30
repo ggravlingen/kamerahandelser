@@ -1,0 +1,203 @@
+import glob
+import json
+import os
+import re
+from contextlib import asynccontextmanager
+from datetime import datetime
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import db, media
+from .indexer import Indexer
+from .settings import load, shown
+
+INGRESS = "172.30.32.2"
+PUBLIC = ("id", "day", "camera", "camera_name", "category", "is_false", "failed", "confidence",
+          "title", "description", "video_id", "event_id")
+
+
+def inside(root: Path, rel: str) -> Path:
+    """Sökväg under root som finns, annars 404."""
+    path = (root / rel).resolve()
+    if not path.is_relative_to(root.resolve()) or not path.is_file():
+        raise HTTPException(404, "Filen finns inte")
+    return path
+
+
+def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
+    settings.data.mkdir(parents=True, exist_ok=True)
+    db_path = settings.data / "index.db"
+    db.init(db_path).close()
+    indexer = Indexer(settings, db_path)
+    thumbs = settings.data / "thumbs"
+
+    @asynccontextmanager
+    async def lifespan(_):
+        if start_indexer:
+            indexer.start()
+        yield
+        indexer.stop.set()
+
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.indexer = indexer
+
+    @app.middleware("http")
+    async def only_ingress(request: Request, call_next):
+        if allowed and (request.client is None or request.client.host not in allowed):
+            return PlainTextResponse("Endast via Home Assistant", 403)
+        response = await call_next(request)
+        if not request.url.path.startswith(("/api/thumb", "/api/snap", "/api/video")):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    def rows(sql, args=()):
+        con = db.connect(db_path)
+        try:
+            return con.execute(sql, args).fetchall()
+        finally:
+            con.close()
+
+    def one(sql, args=()):
+        found = rows(sql, args)
+        if not found:
+            raise HTTPException(404, "Finns inte")
+        return found[0]
+
+    def snaps(name):
+        """[(nummer, sökväg)] för händelsens stillbilder."""
+        m = re.match(r"^([^/\\]+)_\d(\.jpe?g)$", name or "")
+        if not m:
+            return []
+        found = []
+        for n in range(1, 5):
+            try:
+                found.append((n, inside(settings.snapshots, f"{m[1]}_{n}{m[2]}")))
+            except HTTPException:
+                pass
+        return found
+
+    def public(r):
+        return {k: r[k] for k in PUBLIC} | {
+            "time": datetime.fromtimestamp(r["ts"]).strftime("%H:%M:%S")}
+
+    @app.get("/api/items")
+    def items(q: str = "", camera: str = "", category: str = "", date_from: str = "",
+              date_to: str = "", show_false: bool = False, before: str = "",
+              limit: int = Query(60, ge=1, le=200)):
+        where, args = ["1"], []
+        for col, op, val in (("camera", "=", camera), ("category", "=", category),
+                             ("day", ">=", date_from), ("day", "<=", date_to)):
+            if val:
+                where.append(f"{col}{op}?")
+                args.append(val)
+        if not show_false:
+            where.append("is_false=0")
+        for word in q.casefold().split():
+            where.append("instr(search,?)>0")
+            args.append(word)
+        if before:
+            ts, _, iid = before.partition("|")
+            try:
+                args += [float(ts), iid]
+            except ValueError:
+                raise HTTPException(400, "Ogiltig sidmarkör") from None
+            where.append("(ts,id)<(?,?)")
+        found = rows(f"SELECT * FROM items WHERE {' AND '.join(where)} "
+                     "ORDER BY ts DESC,id DESC LIMIT ?", (*args, limit + 1))
+        page = found[:limit]
+        cursor = f"{page[-1]['ts']!r}|{page[-1]['id']}" if len(found) > limit else None
+        return {"items": [public(r) for r in page], "next": cursor}
+
+    @app.get("/api/items/{iid}")
+    def item(iid: str):
+        r = one("SELECT * FROM items WHERE id=?", (iid,))
+        out = public(r) | {"snaps": [], "animal": {}, "vehicle": {}, "video": None}
+        if r["event_id"]:
+            e = one("SELECT * FROM events WHERE id=?", (r["event_id"],))
+            out |= {"animal": json.loads(e["animal"]), "vehicle": json.loads(e["vehicle"]),
+                    "sensor_type": e["sensor_type"], "snaps": [n for n, _ in snaps(e["snapshot"])]}
+        if r["video_id"]:
+            v = one("SELECT * FROM videos WHERE id=?", (r["video_id"],))
+            offset = max(0.0, r["ts"] - v["start"]) if r["event_id"] else 0.0
+            if v["duration"] and offset >= v["duration"]:
+                offset = 0.0
+            out["video"] = {"id": v["id"], "path": v["path"], "duration": v["duration"],
+                            "codec": v["codec"], "offset": round(offset, 1)}
+        return out
+
+    @app.get("/api/filters")
+    def filters():
+        return {
+            "cameras": [dict(r) for r in rows(
+                "SELECT camera id, max(camera_name) name FROM items GROUP BY camera ORDER BY name")],
+            "categories": [r[0] for r in rows(
+                "SELECT category FROM items GROUP BY category ORDER BY count(*) DESC")]}
+
+    @app.get("/api/video/{vid}")
+    def video(vid: int, download: bool = False):
+        path = inside(settings.recordings,
+                      one("SELECT path FROM videos WHERE id=?", (vid,))["path"])
+        return FileResponse(path, filename=path.name,
+                            content_disposition_type="attachment" if download else "inline",
+                            headers={"Cache-Control": "private, max-age=3600"})
+
+    @app.get("/api/snap/{eid}/{n}")
+    def snap(eid: int, n: int):
+        name = one("SELECT snapshot FROM events WHERE id=?", (eid,))["snapshot"]
+        path = dict(snaps(name)).get(n)
+        if not path:
+            raise HTTPException(404, "Bilden finns inte")
+        return FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+
+    @app.get("/api/thumb/{iid}")
+    def thumb(iid: str):
+        r = one("SELECT * FROM items WHERE id=?", (iid,))
+        result = None
+        if r["event_id"]:
+            name = one("SELECT snapshot FROM events WHERE id=?", (r["event_id"],))["snapshot"]
+            if found := snaps(name):
+                result = media.thumb(found[0][1], thumbs)
+        if not result and r["video_id"]:
+            v = one("SELECT * FROM videos WHERE id=?", (r["video_id"],))
+            result = media.thumb(inside(settings.recordings, v["path"]), thumbs,
+                                 min(2.0, (v["duration"] or 0) / 2))
+        if not result:
+            raise HTTPException(404, "Ingen bild")
+        return FileResponse(result, headers={"Cache-Control": "private, max-age=86400"})
+
+    @app.get("/api/status")
+    def status():
+        def count(sql):
+            return rows(sql)[0][0]
+        samples = rows("SELECT * FROM videos ORDER BY start DESC LIMIT 5")
+        logs = glob.glob(settings.ai_log)
+        return {
+            "recordings": {"path": shown(settings.recordings), "ok": settings.recordings.is_dir()},
+            "ai_log": {"path": shown(settings.ai_log),
+                       "ok": any(os.access(p, os.R_OK) for p in logs),
+                       "bad": count("SELECT coalesce(sum(bad),0) FROM logs")},
+            "snapshots": {"path": shown(settings.snapshots), "ok": settings.snapshots.is_dir()},
+            "videos": count("SELECT count(*) FROM videos"),
+            "unprobed": count("SELECT count(*) FROM videos WHERE probed=0"),
+            "events": count("SELECT count(*) FROM events"),
+            "linked": count("SELECT count(*) FROM items WHERE event_id IS NOT NULL "
+                            "AND video_id IS NOT NULL"),
+            "samples": [{"path": v["path"], "camera": v["camera"], "type": v["type"],
+                         "start": datetime.fromtimestamp(v["start"]).strftime("%Y-%m-%d %H:%M:%S"),
+                         "from_name": v["name_start"] is not None} for v in samples]}
+
+    app.mount("/", StaticFiles(directory=Path(__file__).parent / "static", html=True))
+    return app
+
+
+def main():
+    import uvicorn
+    uvicorn.run(create_app(load()), host="0.0.0.0", port=8099,
+                proxy_headers=False, access_log=False)
+
+
+if __name__ == "__main__":
+    main()

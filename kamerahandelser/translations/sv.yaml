@@ -1,0 +1,18 @@
+configuration:
+  recordings_path:
+    name: Mapp med inspelningar
+    description: Mappen som innehåller en undermapp per datum.
+  ai_log:
+    name: AI-logg
+    description: Filen som shell_command.llm_debug_log skriver till. Jokertecken (*) går att använda.
+  snapshots_path:
+    name: Mapp med stillbilder
+  match_margin:
+    name: Marginal vid koppling (sekunder)
+    description: Hur långt före eller efter en video en AI-händelse får ligga och ändå höra till den.
+  cameras:
+    name: Kameror
+    description: id ska vara samma som camera_base i loggen. match är extra ord i sökvägen, separerade med komma.
+  video_regex:
+    name: Eget mönster för filnamn
+    description: Behövs bara om appen tolkar filnamnen fel. Se dokumentationen.

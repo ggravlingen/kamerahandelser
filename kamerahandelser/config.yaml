@@ -1,0 +1,44 @@
+name: Kamerahändelser
+version: "1.0.0"
+slug: kamerahandelser
+description: Bläddra, sök och spela upp kamerainspelningar tillsammans med AI-beskrivningar
+url: https://github.com/ggravlingen/kamerahandelser
+arch:
+  - aarch64
+  - amd64
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:cctv
+panel_title: Kamerahändelser
+panel_admin: false
+map:
+  - type: media
+    read_only: true
+    path: /media
+  - type: homeassistant_config
+    read_only: true
+    path: /homeassistant
+backup_exclude:
+  - thumbs/*
+options:
+  recordings_path: /media/recordings
+  ai_log: /config/llm_debug.jsonl
+  snapshots_path: /config/www/kamera
+  match_margin: 15
+  cameras:
+    - id: front_door
+      name: Front Door
+    - id: vardagsrum
+      name: Vardagsrum
+schema:
+  recordings_path: str
+  ai_log: str
+  snapshots_path: str
+  match_margin: int(0,300)
+  cameras:
+    - id: str
+      name: str
+      match: str?
+  video_regex: str?
