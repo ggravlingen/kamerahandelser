@@ -1,3 +1,6 @@
+## 1.4.0
+- Stillbilder går att zooma med nyp och dra runt. Tryck på bilden för helskärm.
+
 ## 1.3.1
 - Videon ligger som första ruta bredvid stillbilderna, och vald ruta är markerad.
 

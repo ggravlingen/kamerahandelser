@@ -114,6 +114,89 @@ function stopVideo() {
   if (v) { v.onerror = null; v.pause(); v.removeAttribute("src"); v.load(); }
 }
 
+/**
+ * Zooma med nyp och flytta med drag. Med onTap öppnar ett tryck något annat;
+ * utan onTap zoomar dubbeltryck och mushjul. Returnerar en funktion som återställer.
+ */
+function zoomable(box, img, onTap) {
+  const MAX = 8, fingers = new Map();
+  let s = 1, x = 0, y = 0, moved = false, lastTap = 0;
+  const point = e => {
+    const r = box.getBoundingClientRect();
+    return {x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2};
+  };
+  function apply() {
+    const w = box.clientWidth, h = box.clientHeight, nw = img.naturalWidth, nh = img.naturalHeight;
+    const fit = nw && nh ? Math.min(w / nw, h / nh) : 0; // 0 tills bilden har laddats
+    const mx = Math.max(0, (nw * fit * s - w) / 2), my = Math.max(0, (nh * fit * s - h) / 2);
+    x = Math.min(mx, Math.max(-mx, x));
+    y = Math.min(my, Math.max(-my, y));
+    img.style.transform = s === 1 ? "" : `translate(${x}px, ${y}px) scale(${s})`;
+    box.style.touchAction = s === 1 && onTap ? "pan-y" : "none"; // sidan går att skrolla tills man zoomat
+  }
+  function zoom(to, p) { // punkten p ligger kvar under fingret
+    to = Math.min(MAX, Math.max(1, to));
+    x = p.x - (p.x - x) * to / s;
+    y = p.y - (p.y - y) * to / s;
+    s = to;
+    apply();
+  }
+  const middle = () => {
+    const [a, b] = [...fingers.values()];
+    return {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1};
+  };
+  box.onpointerdown = e => {
+    if (e.button) return;
+    if (!fingers.size) moved = false;
+    if (fingers.size < 2) fingers.set(e.pointerId, {...point(e), x0: e.clientX, y0: e.clientY});
+    if (fingers.size === 2) moved = true;
+    try { box.setPointerCapture(e.pointerId); } catch { /* pekaren är redan borta */ }
+  };
+  box.onpointermove = e => {
+    const old = fingers.get(e.pointerId);
+    if (!old) return;
+    const before = fingers.size === 2 ? middle() : null, now = point(e);
+    if (Math.hypot(e.clientX - old.x0, e.clientY - old.y0) > 8) moved = true;
+    fingers.set(e.pointerId, {...old, ...now});
+    if (before) {
+      const after = middle();
+      x += after.x - before.x;
+      y += after.y - before.y;
+      zoom(s * after.d / before.d, after);
+    } else if (s > 1) {
+      x += now.x - old.x;
+      y += now.y - old.y;
+      apply();
+    }
+  };
+  box.onpointerup = e => {
+    if (!fingers.delete(e.pointerId) || fingers.size || moved) return;
+    if (onTap) return onTap();
+    const double = e.timeStamp - lastTap < 350;
+    lastTap = double ? 0 : e.timeStamp;
+    if (double) zoom(s > 1 ? 1 : 3, point(e));
+  };
+  box.onpointercancel = e => fingers.delete(e.pointerId);
+  if (!onTap) box.onwheel = e => { e.preventDefault(); zoom(s * Math.exp(-e.deltaY / 300), point(e)); };
+  // Utan detta startar ett snabbt drag en glidrörelse i webbläsaren som sväljer nästa tryck.
+  box.addEventListener("touchmove", e => {
+    if (e.cancelable && (s > 1 || e.touches.length > 1)) e.preventDefault();
+  }, {passive: false});
+  img.draggable = false;
+  const reset = () => { s = 1; x = y = 0; fingers.clear(); apply(); };
+  reset();
+  return reset;
+}
+
+const resetZoom = zoomable($("zoom").querySelector(".zoombox"), $("zoom").querySelector("img"));
+function fullscreen(img) {
+  const big = $("zoom").querySelector("img");
+  big.src = img.src;
+  big.alt = img.alt;
+  $("zoom").showModal();
+  resetZoom();
+}
+
 const LABEL = {lag: "Låg", hog: "Hög"};
 const CODEC = {h264: "H.264", hevc: "H.265"};
 const saved = {
@@ -198,8 +281,13 @@ async function open(index) {
   const [stage, ...under] = d.video ? player(d, download, () => select(0))
     : [el("div", {className: "stage"})];
   const video = stage.querySelector("video");
-  const still = el("img", {hidden: true});
-  stage.append(still);
+  const still = el("img");
+  const frame = el("div", {className: "zoombox", hidden: true, tabIndex: 0, role: "button",
+    ariaLabel: "Visa bilden i helskärm"}, still);
+  const enlarge = () => fullscreen(still);
+  const resetStill = zoomable(frame, still, enlarge);
+  frame.onkeydown = e => { if (e.key === "Enter") enlarge(); };
+  stage.append(frame);
 
   // Raden under spelaren: videon först (nummer 0), sedan stillbilderna.
   const tile = (n, src, label) => {
@@ -220,7 +308,8 @@ async function open(index) {
     for (const t of tiles) t.setAttribute("aria-pressed", Number(t.dataset.n) === n);
     if (n && video) video.pause();
     if (video) video.hidden = n > 0;
-    still.hidden = n === 0;
+    frame.hidden = n === 0;
+    resetStill();
     if (n) { still.src = snap(n); still.alt = `Stillbild ${n}`; }
   }
   select(video ? 0 : d.snaps[0] ?? 0);
@@ -306,6 +395,9 @@ $("clip").onkeydown = e => {
   if (e.key === "ArrowLeft" && current > 0) step(-1);
   if (e.key === "ArrowRight" && !$("next").disabled) step(1);
 };
+$("zoom-close").onclick = () => $("zoom").close();
+$("zoom").onclose = () => { $("zoom").querySelector("img").removeAttribute("src"); };
+addEventListener("resize", resetZoom);
 $("status-btn").onclick = showStatus;
 $("status-close").onclick = () => $("status").close();
 new IntersectionObserver(e => { if (e[0].isIntersecting) load(false); }, {rootMargin: "600px"}).observe($("more"));
