@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from . import db, media
 from .indexer import Indexer
 from .settings import load, shown
+from .videos import split_quality
 
 INGRESS = "172.30.32.2"
 PUBLIC = ("id", "day", "camera", "camera_name", "category", "is_false", "failed", "confidence",
@@ -94,6 +95,14 @@ def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
                 pass
         return found
 
+    def clip(v, item):
+        offset = max(0.0, item["ts"] - v["start"]) if item["event_id"] else 0.0
+        if v["duration"] and offset >= v["duration"]:
+            offset = 0.0
+        return {"id": v["id"], "path": v["path"], "duration": v["duration"], "codec": v["codec"],
+                "size": v["size"], "offset": round(offset, 1),
+                "quality": split_quality(v["path"])[1]}
+
     def public(r):
         return {k: r[k] for k in PUBLIC} | {
             "time": datetime.fromtimestamp(r["ts"]).strftime("%H:%M:%S")}
@@ -129,18 +138,20 @@ def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
     @app.get("/api/items/{iid}")
     def item(iid: str):
         r = one("SELECT * FROM items WHERE id=?", (iid,))
-        out = public(r) | {"snaps": [], "animal": {}, "vehicle": {}, "video": None}
+        out = public(r) | {"snaps": [], "animal": {}, "vehicle": {}, "video": None, "qualities": []}
         if r["event_id"]:
             e = one("SELECT * FROM events WHERE id=?", (r["event_id"],))
             out |= {"animal": json.loads(e["animal"]), "vehicle": json.loads(e["vehicle"]),
                     "sensor_type": e["sensor_type"], "snaps": [n for n, _ in snaps(e["snapshot"])]}
         if r["video_id"]:
             v = one("SELECT * FROM videos WHERE id=?", (r["video_id"],))
-            offset = max(0.0, r["ts"] - v["start"]) if r["event_id"] else 0.0
-            if v["duration"] and offset >= v["duration"]:
-                offset = 0.0
-            out["video"] = {"id": v["id"], "path": v["path"], "duration": v["duration"],
-                            "codec": v["codec"], "offset": round(offset, 1)}
+            out["video"] = clip(v, r)
+            group, quality = split_quality(v["path"])
+            if quality:
+                p = Path(group)
+                pair = rows("SELECT * FROM videos WHERE path IN (?,?) ORDER BY path DESC", tuple(
+                    p.with_name(f"{p.stem}_{q}{p.suffix}").as_posix() for q in ("lag", "hog")))
+                out["qualities"] = [clip(x, r) for x in pair]  # låg först
         return out
 
     @app.get("/api/filters")

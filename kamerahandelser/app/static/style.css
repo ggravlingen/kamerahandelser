@@ -60,6 +60,13 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
 .snaps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; }
 .snaps button { padding: 0; border-radius: 4px; overflow: hidden; min-height: 0; }
 .snaps img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }
+.quality { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 8px 12px 4px; }
+.choice { display: inline-flex; }
+.choice button { border-radius: 0; }
+.choice button:first-child { border-radius: 8px 0 0 8px; }
+.choice button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+.choice [aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--card); }
+.error { margin: 6px 12px; color: var(--warn); }
 .text { padding: 12px 16px 18px; }
 .text h3 { margin: 0 0 4px; font-size: 20px; line-height: 1.25; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 14px 0; }

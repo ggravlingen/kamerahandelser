@@ -20,6 +20,15 @@
 | `cameras` | `id` = `camera_base` i loggen, `name` = namn i appen, `match` = extra ord som känner igen kameran i filens sökväg |
 | `video_regex` | Eget mönster om filnamnen tolkas fel |
 
+## Låg och hög kvalitet
+Spela in samma händelse i två filer i samma mapp, med samma namn utom slutet `_lag` och `_hog`:
+
+- `2026-12-30/djur/front_door_20261230_223131_lag.mp4`
+- `2026-12-30/djur/front_door_20261230_223131_hog.mp4`
+
+Appen visar dem som ett klipp med knapparna **Låg** och **Hög**. Låg används från början, och
+valet sparas i webbläsaren. Finns bara den ena spelas den.
+
 ## Om något saknas
 Knappen **Status** visar vilka mappar som hittas, hur många händelser som kopplats till
 video och hur de senaste filerna tolkas.

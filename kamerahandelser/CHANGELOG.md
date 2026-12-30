@@ -1,3 +1,7 @@
+## 1.3.0
+- Klipp som finns både låg- och högupplösta visas som en händelse, med val av kvalitet i spelaren.
+- Klippvyn visar upplösning, format, storlek och datatakt.
+
 ## 1.2.1
 - Rättat: vissa klipp mellan kl. 20 och 21 fick starttiden ur filens ändringstid i stället för namnet.
 
