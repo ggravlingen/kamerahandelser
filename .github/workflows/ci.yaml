@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -14,7 +15,7 @@ defaults:
 
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -33,12 +34,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {arch: amd64, runner: ubuntu-24.04}
-          - {arch: aarch64, runner: ubuntu-24.04-arm}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+          - {arch: amd64, platform: linux/amd64}
+          - {arch: aarch64, platform: linux/arm64}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCKER_DEFAULT_PLATFORM: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4  # kör aarch64 emulerat
+        if: matrix.arch == 'aarch64'
+        with:
+          platforms: arm64
       - name: Bygg
         run: docker build --build-arg BUILD_VERSION=ci --build-arg BUILD_ARCH=${{ matrix.arch }} -t app .
       - name: Starta och kontrollera att appen svarar
@@ -52,7 +59,7 @@ jobs:
           import json, time, urllib.request
           def get(path):
               return urllib.request.urlopen("http://127.0.0.1:8099" + path, timeout=30).read()
-          for _ in range(30):
+          for _ in range(180):
               try:
                   s = json.loads(get("/api/status"))
                   if s["videos"] == 6 and not s["unprobed"]:
