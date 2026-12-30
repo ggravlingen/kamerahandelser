@@ -11,8 +11,8 @@ function el(tag, props = {}, ...kids) {
 }
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
 
-async function api(path) {
-  const r = await fetch(path);
+async function api(path, options) {
+  const r = await fetch(path, options);
   if (!r.ok) throw new Error(r.status);
   return r.json();
 }
@@ -261,13 +261,16 @@ function facts(d) {
   return dl;
 }
 
-async function open(index) {
-  const i = items[index];
-  if (!i) return;
+function open(index) {
+  if (items[index]) show(items[index], index);
+}
+
+/** Visar en händelse. index är -1 när den inte finns i listan. */
+async function show(i, index) {
   const mine = ++opening;
   current = index;
-  $("prev").disabled = index === 0;
-  $("next").disabled = index === items.length - 1 && !cursor;
+  $("prev").disabled = index <= 0;
+  $("next").disabled = index < 0 || index === items.length - 1 && !cursor;
   if (!$("clip").open) $("clip").showModal();
   let d;
   try { d = await api(`api/items/${i.id}`); } catch {
@@ -317,10 +320,23 @@ async function open(index) {
     el("h3", {id: "clip-title"}, d.title || kind(d)),
     el("span", {className: "meta"}, `${dayName(d.day)} kl. ${d.time} · ${d.camera_name} · ${kind(d)}`),
     d.description && el("p", {}, d.description),
-    notes(d) && el("span", {className: "note"}, notes(d)),
+    d.waiting ? el("span", {className: "note"}, "Videon är inte klar än. Den visas här när den är färdig.")
+      : notes(d) && el("span", {className: "note"}, notes(d)),
     facts(d), el("div", {className: "row"},
       d.video && download)));
   $("clip").scrollTop = 0;
+  if (d.waiting) awaitVideo(i, mine);
+}
+
+/** Visar händelsen på nytt när videon har spelats in, eller när det är för sent att vänta. */
+function awaitVideo(i, mine) {
+  setTimeout(async () => {
+    if (mine !== opening || !$("clip").open) return;
+    const d = await api(`api/items/${i.id}`).catch(() => null);
+    if (mine !== opening || !$("clip").open) return;
+    if (d && !d.waiting && !$("zoom").open) show(i, current);
+    else awaitVideo(i, mine);
+  }, 5000);
 }
 
 async function step(by) {
@@ -336,6 +352,25 @@ function cleaning(c) {
     ...(last ? last.errors : []).map(e => el("span", {className: "note"}, e))];
 }
 
+function notices(n) {
+  if (!n.targets.length) return ["Avstängda. Lägg till mottagare i appens konfiguration."];
+  const result = el("span", {role: "status"});
+  const b = el("button", {type: "button"}, "Skicka testnotis");
+  b.onclick = async () => {
+    b.disabled = true;
+    result.textContent = "Skickar…";
+    try {
+      const r = await api("api/notify/test", {method: "POST"});
+      result.replaceChildren(...r.map(x => el("span", {className: x.error ? "note" : "sent"},
+        `${x.target}: ${x.error || "skickad"}`)));
+    } catch { result.textContent = "Kunde inte skicka."; }
+    b.disabled = false;
+  };
+  return [`Till ${n.targets.join(", ")}. `, n.last_sent && `Senast skickad ${n.last_sent}. `,
+    n.last_error && el("span", {className: "note"}, `Senaste fel: ${n.last_error}`),
+    el("div", {className: "test"}, b, result)].filter(Boolean);
+}
+
 async function showStatus() {
   const box = $("status-body");
   $("status").showModal();
@@ -348,6 +383,7 @@ async function showStatus() {
       el("dt", {}, "Videor"), el("dd", {}, s.videos + (s.unprobed ? ` (${s.unprobed} analyseras)` : "")),
       el("dt", {}, "AI-händelser"), el("dd", {}, `${s.events}, varav ${s.linked} kopplade till video`),
       el("dt", {}, "Trasiga loggrader"), el("dd", {}, String(s.ai_log.bad)),
+      el("dt", {}, "Notiser"), el("dd", {}, ...notices(s.notify)),
       el("dt", {}, "Städning"), el("dd", {}, ...cleaning(s.cleanup)));
     const samples = s.samples.map(v => el("p", {}, el("code", {}, v.path), el("br"),
       `Kamera: ${v.camera || "okänd"} · Typ: ${v.type} · Start: ${v.start} (${v.from_name ? "ur namnet" : "ur filens ändringstid"})`));
@@ -389,7 +425,7 @@ $("clear").onclick = () => { $("filters").reset();
 $("prev").onclick = () => step(-1);
 $("next").onclick = () => step(1);
 $("close").onclick = () => $("clip").close();
-$("clip").onclose = () => { opening++; stopVideo(); $("clip-body").replaceChildren(); };
+$("clip").onclose = () => { opening++; stopVideo(); $("clip-body").replaceChildren(); leaveLink(); };
 $("clip").onkeydown = e => {
   if (e.target.tagName === "VIDEO") return;
   if (e.key === "ArrowLeft" && current > 0) step(-1);
@@ -417,4 +453,32 @@ setInterval(async () => {
 }, 30000);
 
 loadFilters().catch(() => {});
-load(true);
+const first = load(true);
+
+// Länkar från notiser: HA:s panel /app/<slug>/<händelse> skickar slutet av adressen hit.
+let linked = "";
+async function openLink(key) {
+  await first;
+  if (key !== linked) return;
+  const i = await api(`api/items/${encodeURIComponent(key)}`).catch(() => ({id: encodeURIComponent(key)}));
+  const place = () => items.findIndex(x => x.id === i.id);
+  if (place() < 0) await load(true);  // ny sedan listan hämtades
+  if (key !== linked) return;
+  for (const id of ["zoom", "status"]) if ($(id).open) $(id).close();
+  show(i, place());
+}
+function leaveLink() {
+  if (!linked) return;
+  parent.postMessage({type: "home-assistant/navigate", path: `/app/${document.body.dataset.slug}`,
+    options: {replace: true}}, "*");
+}
+addEventListener("message", e => {
+  if (parent === window || e.source !== parent || e.data?.type !== "home-assistant/properties") return;
+  let key = (e.data.route?.path || "").split("/").filter(Boolean).pop() || "";
+  try { key = decodeURIComponent(key); } catch { /* redan avkodad */ }
+  if (key === document.body.dataset.slug) key = "";
+  if (key === linked) return;  // panelen skickar samma adress igen, t.ex. när telefonen vrids
+  linked = key;
+  if (key) openLink(key);
+});
+if (parent !== window) parent.postMessage({type: "home-assistant/subscribe-properties"}, "*");

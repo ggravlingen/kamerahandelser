@@ -17,8 +17,25 @@
 | `log_days` | Antal dagar som AI-data sparas, i loggen och i appen. 0 sparar allt. |
 | `snapshot_days` | Antal dagar som stillbilder sparas. 0 sparar allt. |
 | `recordings_days` | Antal dagar som videor sparas. 0 sparar allt. |
+| `notify` | Mottagare av notiser, t.ex. `notify.mobile_app_min_telefon`. En rad per mottagare. Tom lista stänger av. |
 | `cameras` | `id` = `camera_base` i loggen, `name` = namn i appen, `match` = extra ord som känner igen kameran i filens sökväg |
 | `video_regex` | Eget mönster om filnamnen tolkas fel |
+
+## Notiser
+Lägg till en rad per telefon i `notify`, starta om appen och tryck på **Skicka testnotis** under
+**Status**. Namnen finns i Home Assistant under Utvecklarverktyg > Åtgärder, sök på
+`notify.mobile_app`.
+
+- Notis skickas för äkta händelser, och för person och fordon när AI-analysen misslyckades.
+- Efter en notis väntar appen innan nästa för samma kamera och kategori: person 3 minuter,
+  fordon 5, djur 30, vegetation, ljus och tom scen 60, övrigt 10. Misslyckad analys har ingen väntetid.
+- Händelser äldre än 10 minuter ger ingen notis.
+- Bilden följer med om `snapshots_path` ligger under `/media` eller `/config/www`.
+- Skickar automationen också notiser får du dubbla. Ta då bort telefonen ur `notify_targets` i
+  automationen. Behåll scriptet, eftersom det sköter AI-analysen och loggen.
+
+Länken har formen `/app/<appens slug>/<stillbildens namn utan _1.jpg>` och kan även användas i
+egna automationer.
 
 ## Låg och hög kvalitet
 Spela in samma händelse i två filer i samma mapp, med samma namn utom slutet `_lag` och `_hog`:
@@ -46,7 +63,7 @@ Appen nås bara genom Home Assistant och visas för alla inloggade HA-användare
 
 Appen har skrivrätt till HA:s konfigurationsmapp och `/media` för att kunna städa. Den ändrar
 bara AI-loggen, stillbilderna och gamla inspelningar, och lämnar bara ut stillbilder och videor ur de inställda
-mapparna.
+mapparna. Tillgången till Home Assistants API används bara för att skicka notiser.
 
 ## Städning
 Körs vid start och sedan en gång per dygn. Resultatet syns under **Status**.

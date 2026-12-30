@@ -1,8 +1,10 @@
 import glob
 import hashlib
+import html
 import json
 import os
 import re
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -13,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import db, media
 from .indexer import Indexer
+from .notify import slug
 from .settings import load, shown
 from .videos import split_quality
 
@@ -22,6 +25,7 @@ PUBLIC = ("id", "day", "camera", "camera_name", "category", "is_false", "failed"
 
 
 STATIC = Path(__file__).parent / "static"
+FRESH = 300  # så länge efter en händelse kan videon fortfarande vara på väg
 
 
 def index_html() -> str:
@@ -33,7 +37,7 @@ def index_html() -> str:
     for name in ("style.css", "app.js"):
         digest = hashlib.sha256((STATIC / name).read_bytes()).hexdigest()[:12]
         page = page.replace(f'"{name}"', f'"{name}?v={digest}"')
-    return page
+    return page.replace('data-slug=""', f'data-slug="{html.escape(slug())}"')
 
 
 def inside(root: Path, rel: str) -> Path:
@@ -141,8 +145,11 @@ def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
 
     @app.get("/api/items/{iid}")
     def item(iid: str):
-        r = one("SELECT * FROM items WHERE id=?", (iid,))
-        out = public(r) | {"snaps": [], "animal": {}, "vehicle": {}, "video": None, "qualities": []}
+        # iid är radens id, eller händelsens nyckel (samma som stillbildernas namn)
+        r = one("SELECT * FROM items WHERE id=? OR event_id=(SELECT id FROM events WHERE key=?)",
+                (iid, iid))
+        out = public(r) | {"snaps": [], "animal": {}, "vehicle": {}, "video": None, "qualities": [],
+                           "waiting": not r["video_id"] and time.time() - r["ts"] < FRESH}
         if r["event_id"]:
             e = one("SELECT * FROM events WHERE id=?", (r["event_id"],))
             out |= {"animal": json.loads(e["animal"]), "vehicle": json.loads(e["vehicle"]),
@@ -204,6 +211,14 @@ def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
             raise HTTPException(404, "Ingen bild")
         return FileResponse(result, headers={"Cache-Control": "private, max-age=86400"})
 
+    @app.post("/api/notify/test")
+    def notify_test():
+        con = db.connect(db_path)
+        try:
+            return indexer.notifier.test(con)
+        finally:
+            con.close()
+
     @app.get("/api/status")
     def status():
         def count(sql):
@@ -219,6 +234,9 @@ def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
             "cleanup": {"log_days": settings.log_days, "snapshot_days": settings.snapshot_days,
                         "recordings_days": settings.recordings_days,
                         "last": indexer.cleaned},
+            "notify": {"targets": [f"notify.{t}" for t in settings.notify],
+                       "last_sent": indexer.notifier.last_sent,
+                       "last_error": indexer.notifier.last_error},
             "videos": count("SELECT count(*) FROM videos"),
             "unprobed": count("SELECT count(*) FROM videos WHERE probed=0"),
             "events": count("SELECT count(*) FROM events"),

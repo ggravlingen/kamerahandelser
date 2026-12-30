@@ -1,3 +1,9 @@
+## 1.5.0
+- Notiser direkt från appen. Ett tryck öppnar rätt händelse. Lägg till mottagare under
+  **Notiser till** i konfigurationen och prova med **Status > Skicka testnotis**.
+- Appen har fått tillgång till Home Assistants API för att kunna skicka notiserna.
+- Öppnas en händelse innan videon är klar visas videon så fort den finns.
+
 ## 1.4.0
 - Stillbilder går att zooma med nyp och dra runt. Tryck på bilden för helskärm.
 

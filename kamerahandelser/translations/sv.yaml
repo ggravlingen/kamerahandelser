@@ -19,6 +19,9 @@ configuration:
   recordings_days:
     name: Spara videor (dagar)
     description: Äldre datummappar i inspelningsmappen tas bort en gång per dygn. 0 sparar allt.
+  notify:
+    name: Notiser till
+    description: En rad per mottagare, t.ex. notify.mobile_app_min_telefon. Tom lista stänger av notiserna.
   cameras:
     name: Kameror
     description: id ska vara samma som camera_base i loggen. match är extra ord i sökvägen, separerade med komma.
