@@ -35,7 +35,7 @@ select { appearance: none; -webkit-appearance: none; padding-right: 32px; backgr
 .cal:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
 .check { min-height: 42px; }
 .check input { min-height: 0; width: 18px; height: 18px; accent-color: var(--accent); }
-#status-btn { margin-left: auto; }
+.tools { margin-left: auto; display: flex; gap: 8px; }
 main { padding: 0 16px 48px; }
 h2 { font-size: 17px; margin: 24px 0 10px; }
 h2::first-letter { text-transform: uppercase; }
@@ -73,8 +73,9 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
 .quality { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 8px 12px 4px; }
 .choice { display: inline-flex; }
 .choice button { border-radius: 0; }
+.choice button:not(:first-child) { border-left: 0; }
 .choice button:first-child { border-radius: 8px 0 0 8px; }
-.choice button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+.choice button:last-child { border-radius: 0 8px 8px 0; }
 .choice [aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--card); }
 .error { margin: 6px 12px; color: var(--warn); }
 .text { padding: 12px 16px 18px; }
@@ -85,6 +86,22 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .btn { display: inline-block; color: var(--accent); border: 1px solid var(--line); border-radius: 8px; padding: 9px 14px; text-decoration: none; }
 .test { margin-top: 8px; }
 .test span { display: block; margin-top: 6px; overflow-wrap: anywhere; }
+.species { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; }
+.species p { margin: 0; }
+.head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.species h3 { font-size: 17px; margin: 0; }
+.head button { flex: none; font-size: 14px; }
+.readout { font-size: 14px; font-variant-numeric: tabular-nums; }
+.chart { margin-top: 8px; }
+.scale { display: grid; grid-template-columns: 22px 1fr; margin-top: 4px; }
+.scale > span, .axis { color: var(--dim); font-size: 12px; line-height: 1; }
+/* Överkanten är skalans högsta värde, nederkanten är noll. */
+.plot { display: flex; height: 72px; border: solid var(--line); border-width: 1px 0; cursor: pointer; touch-action: pan-y; }
+.plot span { flex: 1; min-width: 0; padding: 0 1px; display: flex; justify-content: center; align-items: flex-end; }
+.plot span.on { background: var(--line); }
+.plot i { width: 100%; max-width: 24px; background: var(--accent); border-radius: 4px 4px 0 0; }
+.axis { position: relative; height: 14px; margin: 5px 0 0 22px; }
+.axis span { position: absolute; white-space: nowrap; }
 code { font-size: 13px; overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   header { padding: 10px 12px; }
@@ -94,7 +111,9 @@ code { font-size: 13px; overflow-wrap: anywhere; }
   .row .date { display: block; }
   .datebox > input { width: 100%; padding: 8px 34px 8px 8px; }
   .cal { width: 34px; }
-  #status-btn { margin: 0; }
+  .tools { margin: 0; }
+  .tools button { flex: 1; }
+  #clear:not([hidden]) + .tools { grid-column: 1 / -1; }
   .grid { grid-template-columns: 1fr; gap: 10px; }
   .card { flex-direction: row; }
   .pic { width: 38%; aspect-ratio: auto; min-height: 92px; }

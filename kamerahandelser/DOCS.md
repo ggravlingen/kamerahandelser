@@ -37,6 +37,16 @@ Lägg till en rad per telefon i `notify`, starta om appen och tryck på **Skicka
 Länken har formen `/app/<appens slug>/<stillbildens namn utan _1.jpg>` och kan även användas i
 egna automationer.
 
+## Djurstatistik
+Knappen **Djur** visar besök per art och timme, och per dag. Tryck på en stapel för att läsa av den.
+
+- Händelser med samma art och kamera räknas som ett besök när det är högst 15 minuter mellan dem.
+  Besöket räknas på timmen då det började.
+- Bilder med flera arter ger ett besök per art. Antalet djur i bilden räknas inte.
+- Falsklarm, misslyckade AI-analyser och videor utan AI-data räknas inte.
+- "Oftast" visas från fem besök, när minst hälften börjar inom samma tre timmar.
+- Statistiken når så långt bakåt som `log_days`.
+
 ## Låg och hög kvalitet
 Spela in samma händelse i två filer i samma mapp, med samma namn utom slutet `_lag` och `_hog`:
 

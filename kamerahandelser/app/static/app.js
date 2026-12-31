@@ -392,6 +392,100 @@ async function showStatus() {
   } catch { box.replaceChildren(el("p", {className: "text"}, "Kunde inte hämta status.")); }
 }
 
+const visitCount = n => `${n} besök`;
+const hourSpan = (h, length) => [h, h + length].map(x => String(x % 24).padStart(2, "0")).join("–");
+const shortDay = day => new Date(day + "T12:00:00").toLocaleDateString("sv-SE", {day: "numeric", month: "short"});
+
+/**
+ * Stapeldiagram. bars är [{label, value}], ticks är [index, text] och top är skalans högsta värde.
+ * Peka, dra eller använd piltangenterna för att läsa av en stapel.
+ */
+function chart(name, title, bars, ticks, top) {
+  const readout = el("p", {className: "readout"}, title);
+  const columns = bars.map(b => {
+    const fill = el("i");
+    if (b.value) fill.style.height = `max(3px, ${100 * b.value / top}%)`;
+    return el("span", {}, fill);
+  });
+  const plot = el("div", {className: "plot", tabIndex: 0, role: "slider", ariaLabel: name,
+    ariaValueMin: 0, ariaValueMax: bars.length - 1}, ...columns);
+  let at = -1;
+  function select(n) {
+    n = Math.min(bars.length - 1, Math.max(0, n));
+    if (n === at) return;
+    columns[at]?.classList.remove("on");
+    columns[at = n].classList.add("on");
+    const text = `${bars[n].label}: ${visitCount(bars[n].value)}`;
+    readout.textContent = text;
+    plot.ariaValueNow = n;
+    plot.ariaValueText = text;
+  }
+  const point = e => {
+    const r = plot.getBoundingClientRect();
+    select(Math.floor((e.clientX - r.left) / r.width * bars.length));
+  };
+  plot.onpointerdown = plot.onpointermove = point;
+  plot.onkeydown = e => {
+    const to = {ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: bars.length - 1}[e.key];
+    if (to !== undefined) { e.preventDefault(); select(to); }
+  };
+  plot.ariaValueNow = 0;
+  plot.ariaValueText = bars.filter(b => b.value).map(b => `${b.label}: ${b.value}`).join(", ") || "Inga besök";
+  const axis = el("div", {className: "axis", ariaHidden: "true"}, ...ticks.map(([n, text]) => {
+    const t = el("span", {}, text);
+    t.style.left = `${100 * n / bars.length}%`;
+    return t;
+  }));
+  return el("div", {className: "chart"}, readout,
+    el("div", {className: "scale"}, el("span", {ariaHidden: "true"}, String(top)), plot), axis);
+}
+
+function showEvents(species, from) {
+  $("filters").reset();
+  $("q").value = species;
+  $("category").value = "djur";
+  $("date_from").value = $("date_from_text").value = from;
+  for (const id of ["date_from_text", "date_to_text"]) $(id).setAttribute("aria-invalid", "false");
+  $("animals").close();
+  scrollTo(0, 0);
+  changed();
+}
+
+let period = 30, counting = 0;
+async function showAnimals(days = period) {
+  const mine = ++counting, box = $("animals-body");
+  period = days;
+  for (const b of $("period").children) b.setAttribute("aria-pressed", Number(b.dataset.days) === days);
+  if (!$("animals").open) { box.replaceChildren(); $("animals").showModal(); }
+  let s;
+  try { s = await api(`api/animals?days=${days}`); } catch {
+    if (mine === counting) box.replaceChildren(el("p", {}, "Kunde inte hämta statistiken."));
+    return;
+  }
+  if (mine !== counting) return;
+  const from = s.days[0].day, since = el("p", {className: "meta"}, `Från ${from} till i dag.`);
+  if (!s.species.length) {
+    box.replaceChildren(since, el("p", {}, "Inga djur har setts under perioden."));
+    return;
+  }
+  const top = Math.max(...s.species.flatMap(x => x.hours));
+  const hourTicks = [0, 6, 12, 18].map(h => [h, String(h).padStart(2, "0")]);
+  const blocks = s.species.map(x => {
+    const go = el("button", {type: "button"}, "Visa händelser");
+    go.onclick = () => showEvents(x.name, from);
+    return el("section", {className: "species"},
+      el("div", {className: "head"}, el("h3", {}, `🐾 ${cap(x.name)} – ${visitCount(x.visits)}`), x.known && go || ""),
+      el("p", {className: "meta"}, [`Senast ${x.last}`, x.peak !== null && `Oftast kl. ${hourSpan(x.peak, 3)}`].filter(Boolean).join(" · ")),
+      chart(`${cap(x.name)}, besök per timme`, "Besök per timme", x.hours.map((value, h) => ({label: `Kl. ${hourSpan(h, 1)}`, value})), hourTicks, top));
+  });
+  const step = Math.ceil(s.days.length / 4);
+  box.replaceChildren(since, ...blocks, el("section", {className: "species"}, el("h3", {}, "Alla djur per dag"),
+    chart("Alla djur, besök per dag", "Besök per dag", s.days.map(d => ({label: cap(shortDay(d.day)), value: d.visits})),
+      s.days.map((d, n) => [n, shortDay(d.day)]).filter(([n]) => n % step === 0),
+      Math.max(...s.days.map(d => d.visits)))),
+    el("p", {className: "meta"}, "Händelser med samma art och kamera räknas som ett besök när det är högst 15 minuter mellan dem."));
+}
+
 // Datumfälten: texten är åååå-mm-dd, värdet som filtrerar ligger i det inbyggda fältet.
 for (const id of ["date_from", "date_to"]) {
   const text = $(id + "_text"), native = $(id);
@@ -434,6 +528,9 @@ $("clip").onkeydown = e => {
 $("zoom-close").onclick = () => $("zoom").close();
 $("zoom").onclose = () => { $("zoom").querySelector("img").removeAttribute("src"); };
 addEventListener("resize", resetZoom);
+$("animals-btn").onclick = () => showAnimals();
+$("animals-close").onclick = () => $("animals").close();
+for (const b of $("period").children) b.onclick = () => showAnimals(Number(b.dataset.days));
 $("status-btn").onclick = showStatus;
 $("status-close").onclick = () => $("status").close();
 new IntersectionObserver(e => { if (e[0].isIntersecting) load(false); }, {rootMargin: "600px"}).observe($("more"));
@@ -464,7 +561,7 @@ async function openLink(key) {
   const place = () => items.findIndex(x => x.id === i.id);
   if (place() < 0) await load(true);  // ny sedan listan hämtades
   if (key !== linked) return;
-  for (const id of ["zoom", "status"]) if ($(id).open) $(id).close();
+  for (const id of ["zoom", "status", "animals"]) if ($(id).open) $(id).close();
   show(i, place());
 }
 function leaveLink() {

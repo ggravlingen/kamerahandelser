@@ -1,5 +1,9 @@
-"""Skapar exempeldata: python -m tests.make_demo <mapp>"""
+"""Skapar exempeldata: python -m tests.make_demo <mapp> [djur]
+
+Med djur läggs fem veckors djurbesök till i loggen, utan bilder och video.
+"""
 import json
+import random
 import subprocess
 import sys
 from datetime import datetime, timedelta
@@ -81,5 +85,23 @@ def build(root: Path):
         os.utime(f, (old, old))
 
 
+def history(root: Path, days=35):
+    """Rådjur i gryningen, hare på natten och någon enstaka räv."""
+    rng = random.Random(1)
+    today = datetime.now().replace(minute=0, second=0, microsecond=0)
+    with open(root / "config/llm_debug.jsonl", "a", encoding="utf-8") as log:
+        for n in range(2, days):
+            for species, hours, chance in (("rådjur", (3, 4, 4, 5, 21), .7), ("hare", (0, 1, 2, 23), .4),
+                                           ("räv", range(24), .1)):
+                if rng.random() < chance:
+                    t = today.replace(hour=rng.choice(hours)) - timedelta(days=n, seconds=-rng.randrange(3000))
+                    for extra in range(rng.randint(1, 3)):  # flera larm under samma besök
+                        _, e = entry(t + timedelta(minutes=2 * extra), desc=f"{species.capitalize()} på gräsmattan.",
+                                     title=species.capitalize(), animal={"species": [species]})
+                        log.write(json.dumps(e, ensure_ascii=False) + "\n")
+
+
 if __name__ == "__main__":
     build(Path(sys.argv[1]))
+    if "djur" in sys.argv[2:]:
+        history(Path(sys.argv[1]))
