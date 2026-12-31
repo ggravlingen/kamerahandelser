@@ -250,12 +250,15 @@ function player(d, download, reveal) {
   return [stage, bar, error];
 }
 
+const fixed = (x, decimals) => x.toLocaleString("sv-SE", {minimumFractionDigits: decimals, maximumFractionDigits: decimals});
+
 function facts(d) {
   const a = d.animal, v = d.vehicle, list = x => Array.isArray(x) ? x.join(", ") : x;
   const rows = [
     ["Art", list(a.species)], ["Storlek", a.size], ["Färg", a.color || v.color],
     ["Bedömning", a.uncertainty_note], ["Modell", v.model], ["Regnr", v.license_plate],
-    ["Utlöst av", d.sensor_type], ["Fil", d.video && d.video.path]];
+    ["Utlöst av", d.sensor_type],
+    ["AI-kostnad", d.cost != null && `ca ${fixed(d.cost, 4)} USD`], ["Fil", d.video && d.video.path]];
   const dl = el("dl");
   for (const [k, x] of rows) if (x) dl.append(el("dt", {}, k), el("dd", {}, cap(String(x))));
   return dl;
@@ -371,6 +374,21 @@ function notices(n) {
     el("div", {className: "test"}, b, result)].filter(Boolean);
 }
 
+function costs(c) {
+  const title = el("h3", {}, "Kostnad för AI-analys (USD)");
+  if (!c.since) return el("section", {className: "costs"}, title, el("p", {}, "Loggen innehåller ingen kostnad än."));
+  const row = (tag, first, ...cells) => {
+    const head = el("th", {scope: tag === "th" ? "col" : "row"}, first);
+    return el("tr", {}, head, ...cells.map(x => el(tag, tag === "th" ? {scope: "col"} : {}, x)));
+  };
+  const name = days => days === 1 ? "I dag" : days ? `${days} dagar` : "Allt";
+  return el("section", {className: "costs"}, title,
+    el("table", {}, el("thead", {}, row("th", "Period", "Analyser", "Per analys", "Totalt")),
+      el("tbody", {}, ...c.periods.map(p => row("td", name(p.days), p.analyses.toLocaleString("sv-SE"),
+        p.analyses ? fixed(p.usd / p.analyses, 4) : "–", fixed(p.usd, 3))))),
+    el("p", {className: "meta"}, `Uppskattning ur AI-loggen, från ${c.since}. Per analys är ett medelvärde.`));
+}
+
 async function showStatus() {
   const box = $("status-body");
   $("status").showModal();
@@ -387,7 +405,7 @@ async function showStatus() {
       el("dt", {}, "Städning"), el("dd", {}, ...cleaning(s.cleanup)));
     const samples = s.samples.map(v => el("p", {}, el("code", {}, v.path), el("br"),
       `Kamera: ${v.camera || "okänd"} · Typ: ${v.type} · Start: ${v.start} (${v.from_name ? "ur namnet" : "ur filens ändringstid"})`));
-    box.replaceChildren(el("div", {className: "text"}, dl,
+    box.replaceChildren(el("div", {className: "text"}, dl, costs(s.cost),
       samples.length ? el("strong", {}, "Så tolkas de senaste filerna") : "", ...samples));
   } catch { box.replaceChildren(el("p", {className: "text"}, "Kunde inte hämta status.")); }
 }

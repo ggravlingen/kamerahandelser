@@ -34,7 +34,7 @@ def entry(t, cam="front_door", cat="djur", real=True, conf=85, desc="", failed=F
         "real": None if failed else real, "confidence": conf, "category": cat,
         "vehicle_details": kw.pop("vehicle", {}), "animal_details": kw.pop("animal", {}),
         "ai_title": kw.pop("title", "Kamerahändelse"), "description": desc,
-        "image_count": 4, "snapshot": f"/config/www/kamera/{stem}_1.jpg"}
+        "cost_usd_est": kw.pop("cost", 0.00276), "image_count": 4, "snapshot": f"/config/www/kamera/{stem}_1.jpg"}
 
 
 def build(root: Path):

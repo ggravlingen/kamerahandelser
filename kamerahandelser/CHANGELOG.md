@@ -1,3 +1,8 @@
+## 1.7.0
+- **Status** visar vad AI-analyserna kostar i USD: per analys och totalt för i dag, 7 dagar, 30 dagar
+  och hela loggen. Klippvyn visar kostnaden för den enskilda analysen.
+- Loggen läses om en gång efter uppdateringen, så att äldre händelser får sin kostnad.
+
 ## 1.6.0
 - Ny sida **Djur** visar vilka djur som kommer, hur ofta och vilka tider på dygnet.
 

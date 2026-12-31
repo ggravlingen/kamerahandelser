@@ -47,6 +47,15 @@ Knappen **Djur** visar besök per art och timme, och per dag. Tryck på en stape
 - "Oftast" visas från fem besök, när minst hälften börjar inom samma tre timmar.
 - Statistiken når så långt bakåt som `log_days`.
 
+## Kostnad för AI-analys
+**Status** visar antal analyser, medelkostnad per analys och total kostnad i USD. Klippvyn visar
+kostnaden för den enskilda analysen.
+
+- Värdet hämtas från `cost_usd_est` i AI-loggen. Det är scriptets uppskattning, inte fakturan. Byter
+  du modell behöver du ändra `price_in` och `price_out` i scriptet. Äldre rader behåller sin kostnad.
+- Falsklarm och misslyckade analyser räknas med när raden har en kostnad. Rader utan kostnad räknas inte.
+- Perioderna är hela dagar, med dagens datum inräknat. "Allt" når så långt bakåt som `log_days`.
+
 ## Låg och hög kvalitet
 Spela in samma händelse i två filer i samma mapp, med samma namn utom slutet `_lag` och `_hog`:
 

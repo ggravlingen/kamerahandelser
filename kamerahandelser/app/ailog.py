@@ -3,6 +3,7 @@ import ast
 import glob
 import hashlib
 import json
+import math
 import os
 import re
 from datetime import datetime
@@ -27,6 +28,15 @@ def _dict(v):
 
 def _text(v):
     return str(v).strip() if v is not None else ""
+
+
+def _cost(v):
+    """Kostnad i USD, eller None om den saknas eller är orimlig."""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) and v >= 0 else None
 
 
 def objects(line: str):
@@ -77,7 +87,8 @@ def to_event(o: dict):
             sensor if failed else _text(o.get("category")) or sensor,
             _text(o.get("ai_title")), "" if failed else _text(o.get("description")),
             json.dumps(_dict(o.get("animal_details")), ensure_ascii=False),
-            json.dumps(_dict(o.get("vehicle_details")), ensure_ascii=False), snap)
+            json.dumps(_dict(o.get("vehicle_details")), ensure_ascii=False), snap,
+            _cost(o.get("cost_usd_est")))
 
 
 def signature(pattern: str):
@@ -141,7 +152,9 @@ def _store(con, text):
     n = 0
     for e in events:
         n += con.execute(
-            """INSERT OR IGNORE INTO events(key,start,camera,camera_name,sensor_type,failed,real,
-               confidence,category,title,description,animal,vehicle,snapshot)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", e).rowcount
+            """INSERT INTO events(key,start,camera,camera_name,sensor_type,failed,real,
+               confidence,category,title,description,animal,vehicle,snapshot,cost)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(key) DO UPDATE SET cost=excluded.cost
+               WHERE events.cost IS NULL AND excluded.cost IS NOT NULL""", e).rowcount
     return True, n > 0

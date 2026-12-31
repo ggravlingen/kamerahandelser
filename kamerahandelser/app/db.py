@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS videos(
 CREATE TABLE IF NOT EXISTS events(
   id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT UNIQUE, start REAL, camera TEXT,
   camera_name TEXT, sensor_type TEXT, failed INT, real INT, confidence INT,
-  category TEXT, title TEXT, description TEXT, animal TEXT, vehicle TEXT, snapshot TEXT);
+  category TEXT, title TEXT, description TEXT, animal TEXT, vehicle TEXT, snapshot TEXT, cost REAL);
 CREATE TABLE IF NOT EXISTS logs(
   path TEXT PRIMARY KEY, inode INT, offset INT, head BLOB, bad INT DEFAULT 0);
 CREATE TABLE IF NOT EXISTS notices(
@@ -36,5 +36,8 @@ def init(path):
         con.execute("DROP TABLE IF EXISTS items")
         con.execute(f"PRAGMA user_version={ITEMS_VERSION}")
     con.executescript(SCHEMA)
+    if "cost" not in [r["name"] for r in con.execute("PRAGMA table_info(events)")]:
+        con.execute("ALTER TABLE events ADD COLUMN cost REAL")
+        con.execute("DELETE FROM logs")  # läs om loggen, så att äldre händelser får sin kostnad
     con.commit()
     return con
