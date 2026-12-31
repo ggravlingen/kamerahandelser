@@ -153,7 +153,8 @@ def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
         if r["event_id"]:
             e = one("SELECT * FROM events WHERE id=?", (r["event_id"],))
             out |= {"animal": json.loads(e["animal"]), "vehicle": json.loads(e["vehicle"]),
-                    "sensor_type": e["sensor_type"], "snaps": [n for n, _ in snaps(e["snapshot"])]}
+                    "sensor_type": e["sensor_type"], "cost": e["cost"],
+                    "snaps": [n for n, _ in snaps(e["snapshot"])]}
         if r["video_id"]:
             v = one("SELECT * FROM videos WHERE id=?", (r["video_id"],))
             out["video"] = clip(v, r)
@@ -186,6 +187,18 @@ def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
                      "AND failed=0 AND event_id IS NOT NULL AND day>=?",
                      ((first - timedelta(1)).isoformat(),))
         return stats.summary(found, first, today)
+
+    def costs():
+        """Kostnad för AI-analyserna i dag, 7 dagar, 30 dagar och totalt (0)."""
+        midnight = datetime.combine(date.today(), datetime.min.time())
+        first = rows("SELECT min(start) FROM events WHERE cost IS NOT NULL")[0][0]
+        periods = []
+        for days in (1, 7, 30, 0):
+            since = (midnight - timedelta(days - 1)).timestamp() if days else 0
+            n, total = rows("SELECT count(cost), total(cost) FROM events WHERE start>=?", (since,))[0]
+            periods.append({"days": days, "analyses": n, "usd": round(total, 6)})
+        return {"since": first and datetime.fromtimestamp(first).strftime("%Y-%m-%d"),
+                "periods": periods}
 
     @app.get("/api/video/{vid}")
     def video(vid: int, download: bool = False):
@@ -251,6 +264,7 @@ def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
             "notify": {"targets": [f"notify.{t}" for t in settings.notify],
                        "last_sent": indexer.notifier.last_sent,
                        "last_error": indexer.notifier.last_error},
+            "cost": costs(),
             "videos": count("SELECT count(*) FROM videos"),
             "unprobed": count("SELECT count(*) FROM videos WHERE probed=0"),
             "events": count("SELECT count(*) FROM events"),
