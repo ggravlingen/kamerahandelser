@@ -55,6 +55,16 @@ video och hur de senaste filerna tolkas.
 - **Fel starttid:** använd `video_regex`. Grupperna `camera`, `type`, `date` och `time` är valfria.
   Exempel för `2026-12-30/djur/ute-223131.mp4`:
   `(?P<date>\d{4}-\d\d-\d\d)/(?P<type>\w+)/(?P<camera>\w+)-(?P<time>\d{6})`
+- **Bilden i notisen ger 404:** har du en egen mapp under `media_dirs` i `configuration.yaml`
+  försvinner den förvalda `local`, som bildens adress går via. Lägg till den bredvid din egen rad
+  och starta om Home Assistant:
+
+  ```yaml
+  homeassistant:
+    media_dirs:
+      # dina egna rader står kvar här
+      local: /media
+  ```
 - **Videon spelas inte:** H.265 stöds inte i alla webbläsare. Ladda ner filen, eller välj H.264 i kameran.
 
 ## Åtkomst
