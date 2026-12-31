@@ -28,7 +28,8 @@
         </span></div>
       <label class="check"><input type="checkbox" id="show_false"> Visa falsklarm</label>
       <button type="button" id="clear" hidden>Rensa</button>
-      <button type="button" id="status-btn">Status</button>
+      <span class="tools"><button type="button" id="animals-btn">Djur</button>
+        <button type="button" id="status-btn">Status</button></span>
     </div>
   </form>
 </header>
@@ -48,6 +49,15 @@
 <dialog id="zoom" aria-label="Bild i helskärm">
   <div class="zoombox"><img alt=""></div>
   <button type="button" id="zoom-close">Stäng</button>
+</dialog>
+<dialog id="animals" aria-label="Djurstatistik">
+  <div class="bar"><strong>Djur</strong><button type="button" id="animals-close" class="end">Stäng</button></div>
+  <div class="text">
+    <div class="choice" id="period" role="group" aria-label="Period">
+      <button type="button" data-days="7">7 dagar</button><button type="button" data-days="30">30 dagar</button><button type="button" data-days="0">Allt</button>
+    </div>
+    <div id="animals-body"></div>
+  </div>
 </dialog>
 <dialog id="status">
   <div class="bar"><strong>Status</strong><button type="button" id="status-close" class="end">Stäng</button></div>

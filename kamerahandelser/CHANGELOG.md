@@ -1,3 +1,6 @@
+## 1.6.0
+- Ny sida **Djur** visar vilka djur som kommer, hur ofta och vilka tider på dygnet.
+
 ## 1.5.0
 - Notiser direkt från appen. Ett tryck öppnar rätt händelse. Lägg till mottagare under
   **Notiser till** i konfigurationen och prova med **Status > Skicka testnotis**.

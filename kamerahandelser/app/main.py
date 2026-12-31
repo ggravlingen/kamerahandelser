@@ -6,14 +6,14 @@ import os
 import re
 import time
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import db, media
+from . import db, media, stats
 from .indexer import Indexer
 from .notify import slug
 from .settings import load, shown
@@ -172,6 +172,20 @@ def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
                 "SELECT camera id, max(camera_name) name FROM items GROUP BY camera ORDER BY name")],
             "categories": [r[0] for r in rows(
                 "SELECT category FROM items GROUP BY category ORDER BY count(*) DESC")]}
+
+    @app.get("/api/animals")
+    def animals(days: int = Query(30, ge=0, le=3650)):
+        """Djurbesök de senaste dagarna, dagens datum inräknat. 0 tar med allt."""
+        today = date.today()
+        oldest = rows("SELECT min(day) FROM items WHERE event_id IS NOT NULL")[0][0]
+        first = min(date.fromisoformat(oldest), today) if oldest else today
+        if days:
+            first = max(first, today - timedelta(days - 1))
+        # En dag extra, så att ett besök som pågick över midnatt räknas på rätt dag.
+        found = rows("SELECT ts,camera,species FROM items WHERE category='djur' AND is_false=0 "
+                     "AND failed=0 AND event_id IS NOT NULL AND day>=?",
+                     ((first - timedelta(1)).isoformat(),))
+        return stats.summary(found, first, today)
 
     @app.get("/api/video/{vid}")
     def video(vid: int, download: bool = False):
