@@ -67,7 +67,8 @@ valet sparas i webbläsaren. Finns bara den ena spelas den.
 
 ## Om något saknas
 Knappen **Status** visar vilka mappar som hittas, hur många händelser som kopplats till
-video och hur de senaste filerna tolkas.
+video, hur de senaste filerna tolkas och hur många MB videorna och stillbilderna tar. Storleken
+gäller `recordings_path` och `snapshots_path`, inte appens egna miniatyrer.
 
 - **AI-loggen hittas inte:** rätta `ai_log`.
 - **Kamera: okänd:** lägg till ett ord ur sökvägen i `match` för rätt kamera.

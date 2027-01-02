@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import ailog, db, main, matcher, media, videos
-from app.main import create_app
+from app.main import create_app, image_usage
 from app.settings import load
 from tests.make_demo import build, entry
 
@@ -270,6 +270,20 @@ def test_status(demo):
     s = demo.get("/api/status").json()
     assert s["ai_log"]["path"] == "/config/llm_debug.jsonl"
     assert (s["videos"], s["events"], s["linked"], s["ai_log"]["bad"]) == (7, 5, 5, 1)
+    files = [p.stat().st_size for p in (demo.root / "media/recordings").rglob("*.mp4")]
+    assert (len(files), s["video_bytes"]) == (7, sum(files))
+    images = [p.stat().st_size for p in (demo.root / "config/www/kamera").glob("*.jpg")]
+    assert s["images"] == {"count": len(images), "bytes": sum(images)} and len(images) == 20
+
+
+def test_image_usage(tmp_path):
+    (tmp_path / "a.jpg").write_bytes(b"x" * 10)
+    (tmp_path / "B.JPEG").write_bytes(b"x" * 5)
+    (tmp_path / "anteckning.txt").write_bytes(b"x" * 100)
+    (tmp_path / "mapp.jpg").mkdir()
+    (tmp_path / "lank.jpg").symlink_to(tmp_path / "a.jpg")
+    assert image_usage(tmp_path) == {"count": 2, "bytes": 15}
+    assert image_usage(tmp_path / "saknas") == {"count": 0, "bytes": 0}
 
 
 def test_no_other_files_leak(demo):
