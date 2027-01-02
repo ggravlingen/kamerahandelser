@@ -252,6 +252,8 @@ function player(d, download, reveal) {
 
 const fixed = (x, decimals) => x.toLocaleString("sv-SE", {minimumFractionDigits: decimals, maximumFractionDigits: decimals});
 
+const megabytes = bytes => `${fixed(bytes / 1e6, bytes < 1e7 ? 1 : 0)} MB`;
+
 function facts(d) {
   const a = d.animal, v = d.vehicle, list = x => Array.isArray(x) ? x.join(", ") : x;
   const rows = [
@@ -398,7 +400,9 @@ async function showStatus() {
       el("dd", {}, el("code", {}, x.path), " ", x.ok ? "finns" : el("span", {className: "note"}, "hittas inte"))];
     const dl = el("dl", {}, ...place("Inspelningar", s.recordings), ...place("AI-logg", s.ai_log),
       ...place("Stillbilder", s.snapshots),
-      el("dt", {}, "Videor"), el("dd", {}, s.videos + (s.unprobed ? ` (${s.unprobed} analyseras)` : "")),
+      el("dt", {}, "Videor"), el("dd", {}, `${fixed(s.videos, 0)} filer, ${megabytes(s.video_bytes)}${s.unprobed ? ` (${s.unprobed} analyseras)` : ""}`),
+      el("dt", {}, "Bilder"), el("dd", {}, `${fixed(s.images.count, 0)} filer, ${megabytes(s.images.bytes)}`),
+      el("dt", {}, "Plats totalt"), el("dd", {}, megabytes(s.video_bytes + s.images.bytes)),
       el("dt", {}, "AI-händelser"), el("dd", {}, `${s.events}, varav ${s.linked} kopplade till video`),
       el("dt", {}, "Trasiga loggrader"), el("dd", {}, String(s.ai_log.bad)),
       el("dt", {}, "Notiser"), el("dd", {}, ...notices(s.notify)),

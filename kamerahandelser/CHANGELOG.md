@@ -1,3 +1,6 @@
+## 1.8.0
+- **Status** visar hur mycket plats videorna och stillbilderna tar i MB.
+
 ## 1.7.0
 - **Status** visar vad AI-analyserna kostar i USD: per analys och totalt för i dag, 7 dagar, 30 dagar
   och hela loggen. Klippvyn visar kostnaden för den enskilda analysen.

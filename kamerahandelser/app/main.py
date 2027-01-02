@@ -48,6 +48,25 @@ def inside(root: Path, rel: str) -> Path:
     return path
 
 
+def image_usage(folder: Path) -> dict:
+    """Antal bilder i mappen och hur många byte de tar."""
+    count = size = 0
+    try:
+        with os.scandir(folder) as entries:
+            for e in entries:
+                if not e.name.lower().endswith((".jpg", ".jpeg", ".png")):
+                    continue
+                try:
+                    if e.is_file(follow_symlinks=False):
+                        size += e.stat(follow_symlinks=False).st_size
+                        count += 1
+                except OSError:  # togs bort under tiden
+                    pass
+    except OSError:
+        pass
+    return {"count": count, "bytes": size}
+
+
 def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
     settings.data.mkdir(parents=True, exist_ok=True)
     db_path = settings.data / "index.db"
@@ -266,6 +285,8 @@ def create_app(settings, start_indexer=True, allowed=(INGRESS, "127.0.0.1")):
                        "last_error": indexer.notifier.last_error},
             "cost": costs(),
             "videos": count("SELECT count(*) FROM videos"),
+            "video_bytes": count("SELECT coalesce(sum(size),0) FROM videos"),
+            "images": image_usage(settings.snapshots),
             "unprobed": count("SELECT count(*) FROM videos WHERE probed=0"),
             "events": count("SELECT count(*) FROM events"),
             "linked": count("SELECT count(*) FROM items WHERE event_id IS NOT NULL "
